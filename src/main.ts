@@ -1,0 +1,338 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import '@fontsource/gowun-batang/400.css';
+import '@fontsource/gowun-batang/700.css';
+import './style.css';
+import { HINTS, advance, check, mod, newState, ringsMovedBy, store, turnRing, type State } from './core';
+import { muted, setMuted, sfx, startAudio } from './sound';
+import { FONT } from './textures';
+import { CY, DOOR, KEYHOLE, KEY_AT, KEY_PITCH, KEY_YAW, buildWorld, dirOf } from './world';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const params = new URLSearchParams(location.search);
+const RAD = Math.PI / 180, TAU = Math.PI * 2;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let s: State = newState();
+let playing = false, ending = -1;
+
+// ── 렌더러 ─────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('view'), antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#050403');
+const camera = new THREE.PerspectiveCamera(35, 1, .1, 40);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .2, .55, 1); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// 화질: 0 전부 / 1 해상도 낮춤 / 2 더 낮추고 번짐도 끔. 느리면 스스로 내려간다
+let quality = params.has('q') ? THREE.MathUtils.clamp(Number(params.get('q')) | 0, 0, 2) : 0;
+const autoQuality = !params.has('q');
+function resize() {
+  const w = innerWidth, h = innerHeight, ratio = Math.min(devicePixelRatio, [2, 1.3, 1][quality]);
+  bloom.enabled = quality < 2;
+  renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+  composer.setPixelRatio(ratio); composer.setSize(w, h);
+  camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 56 : 35; camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { resize(); goal.dist = Math.min(goal.dist, farDist()); });
+
+// ── 카메라 ─────────────────────────────────────────────
+const halfH = () => Math.tan(camera.fov * RAD / 2);
+const fit = (hw: number, hh: number) => Math.max(hw / (halfH() * camera.aspect), hh / halfH());
+const farDist = () => Math.min(7.3, fit(1.62, 1.55) + 1);
+const nearDist = () => Math.min(farDist(), fit(1.12, 1) + 1.1);
+const homeTarget = () =>
+  s.stage === 3 || s.stage === 4 ? KEY_AT :
+  s.stage === 1 && !s.hasWinder ? new THREE.Vector3(.9, .5, 0) : // 열린 서랍
+  new THREE.Vector3(0, CY, 0);
+const cam = { target: new THREE.Vector3(0, CY, 0), yaw: -.9, pitch: .55, dist: 7 };
+const goal = { target: new THREE.Vector3(0, CY, 0), yaw: .45, pitch: .3, dist: 6 };
+let away = false; // 벽시계를 보는 중
+function look(yaw: number, pitch: number, dist = nearDist()) {
+  away = false; $('back').hidden = true;
+  goal.target.copy(homeTarget());
+  goal.yaw = cam.yaw + Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw)); // 가까운 쪽으로 돈다
+  goal.pitch = pitch; goal.dist = dist;
+}
+const FACE_YAW: Record<string, number> = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
+
+// ── 시작 준비 ──────────────────────────────────────────
+resize();
+const text = '흩어진 나무를 다시 세워라문은 상자가 열어 준다이 방의 시간이 멈춘 그 순간으로빛이 사라져야 보이는 것이 있다';
+await document.fonts.load(`700 40px ${FONT}`, text).catch(() => { /* 기본 글꼴로 새긴다 */ });
+const w = await buildWorld(scene, renderer, f => { $('bar').style.width = `${f * 100}%`; }).catch(e => { $('loadmsg').textContent = '불러오지 못했어요. 새로고침해 주세요.'; throw e; });
+
+let dark = false, darkness = 0;
+let drag: null | { kind: 'orbit' | 'ring' | 'hand' | 'wheel'; index: number; from: number; delta: number; last: number; hand?: 'hour' | 'minute' } = null;
+const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
+const dampAngle = (a: number, b: number, k: number, dt: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * (1 - Math.exp(-k * dt));
+
+let sayTimer = 0;
+function say(t: string, ms = 4200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(sayTimer); sayTimer = window.setTimeout(() => e.classList.remove('on'), ms); }
+const save = () => { if (playing && s.stage < 5) store.set(s); };
+function hud() { $('item').hidden = !(s.hasWinder && !s.wound); $('hint').textContent = s.hintLevel ? `힌트 ${s.hintLevel}/${HINTS[s.stage].length}` : '힌트'; }
+
+function solved() {
+  sfx.solve(); hud(); save();
+  const st = s.stage;
+  if (st === 1) { say('나무가 제 모습을 찾았다. 아래쪽 서랍이 열렸다.'); setTimeout(() => sfx.slide(), 500); look(Math.PI / 2, .62); }
+  if (st === 2) { say('시계가 다시 간다. 상자 왼쪽에서 덮개가 열렸다.'); setTimeout(() => { sfx.slide(); if (s.stage === 2) look(-Math.PI / 2, .15); }, 1100); }
+  if (st === 3) { say('뚜껑이 열리고 황동 조각들이 떠오른다.', 6000); setTimeout(() => { sfx.slide(); dark = false; if (s.stage === 3) look(.3, .42, farDist()); }, 900); }
+  if (st === 4) { say('조각이 하나의 열쇠가 되었다.', 6000); look(KEY_YAW, KEY_PITCH, goal.dist); }
+}
+
+// ── 입력 ───────────────────────────────────────────────
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const aim = (e: PointerEvent) => { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ndc, camera); };
+function pick(): { kind: string; index: number } | null {
+  for (const h of ray.intersectObjects(w.targets, true)) {
+    let o: THREE.Object3D | null = h.object;
+    while (o && !o.userData.kind) o = o.parent;
+    const kind = o?.userData.kind as string | undefined;
+    if (kind === 'key' && s.stage !== 4) continue;          // 아직 열쇠가 아니다
+    if (kind === 'winder' && (s.stage < 1 || s.hasWinder)) continue;
+    return kind ? { kind, index: o!.userData.index } : null; // 벽 같은 것이 앞을 막는다
+  }
+  return null;
+}
+const plane = new THREE.Plane(), pt = new THREE.Vector3(), nrm = new THREE.Vector3();
+/** 물체 평면 위에서 12시부터 시계 방향으로 잰 각도(라디안)와 반지름 */
+function angleOn(o: THREE.Object3D) {
+  o.getWorldDirection(nrm); plane.setFromNormalAndCoplanarPoint(nrm, o.getWorldPosition(pt));
+  if (!ray.ray.intersectPlane(plane, pt)) return null;
+  o.worldToLocal(pt); return { a: Math.atan2(pt.x, pt.y), r: Math.hypot(pt.x, pt.y) };
+}
+const near = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const hourAngle = () => (s.hour * 30 + s.minute / 2) * RAD, minuteAngle = () => s.minute * 6 * RAD;
+
+const pointers = new Map<number, { x: number; y: number }>();
+let moved = 0, pinch = 0;
+const view = $('view');
+view.addEventListener('pointerdown', e => {
+  if (!playing || ending >= 0) return;
+  view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size > 1) { release(false); moved = 99; const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); return; }
+  moved = 0; aim(e);
+  const p = pick();
+  drag = { kind: 'orbit', index: 0, from: 0, delta: 0, last: 0 };
+  if (p?.kind === 'ring' && s.stage === 0) { const a = angleOn(w.ringBase); if (a) drag = { ...drag, kind: 'ring', index: p.index, from: a.a }; }
+  else if (p?.kind === 'clock' && s.stage === 1 && s.wound) {
+    const a = angleOn(w.clock.g);
+    if (a) {
+      const dh = Math.abs(near(a.a, hourAngle())), dm = Math.abs(near(a.a, minuteAngle()));
+      const hand = Math.abs(dh - dm) < .26 ? (a.r > .3 ? 'minute' : 'hour') : dh < dm ? 'hour' : 'minute';
+      drag = { ...drag, kind: 'hand', from: a.a, hand };
+    }
+  } else if (p?.kind === 'wheel' && s.stage === 2) drag = { ...drag, kind: 'wheel', index: p.index };
+});
+view.addEventListener('pointermove', e => {
+  const q = pointers.get(e.pointerId); if (!q) return;
+  const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (pointers.size > 1) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch > 0 && d > 0) zoom(pinch / d); pinch = d; return;
+  }
+  if (!drag) return;
+  if (drag.kind === 'orbit') {
+    if (moved < 6) return;
+    const k = 4.2 / Math.min(innerWidth, innerHeight * .9);
+    goal.yaw -= dx * k * (away ? .15 : 1); goal.pitch = THREE.MathUtils.clamp(goal.pitch + dy * k * .8 * (away ? .15 : 1), away ? -.2 : .04, away ? .3 : 1.35);
+    if (away) goal.yaw = THREE.MathUtils.clamp(goal.yaw, -.25, .25);
+    return;
+  }
+  aim(e);
+  if (drag.kind === 'wheel') drag.delta += dy * .011;
+  else {
+    const a = angleOn(drag.kind === 'ring' ? w.ringBase : w.clock.g); if (!a) return;
+    drag.delta += near(a.a, drag.from); drag.from = a.a;
+  }
+  const n = Math.round(drag.delta / (drag.kind === 'wheel' ? 45 * RAD : 30 * RAD));
+  if (n !== drag.last) { drag.last = n; sfx.tick(); navigator.vibrate?.(6); }
+});
+function release(apply: boolean) {
+  const d = drag; drag = null;
+  if (!d || !apply || d.kind === 'orbit') return;
+  if (d.kind === 'wheel') { const n = moved < 8 ? 1 : d.last; if (moved < 8) sfx.tick(); s.wheels[d.index] = mod(s.wheels[d.index] + n, 8); }
+  if (d.kind === 'ring') turnRing(s, d.index, d.last);
+  if (d.kind === 'hand') { if (d.hand === 'hour') s.hour = mod(s.hour + d.last, 12); else s.minute = mod(s.minute + d.last * 5, 60); }
+  if (check(s)) solved(); else save();
+}
+const up = (e: PointerEvent) => {
+  if (!pointers.delete(e.pointerId)) return;
+  if (pointers.size) return;
+  const orbit = drag?.kind === 'orbit';
+  release(e.type === 'pointerup');
+  if (orbit && moved < 8 && e.type === 'pointerup') { aim(e); const p = pick(); if (p) tap(p.kind); }
+};
+view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+const zoom = (f: number) => { if (!away) goal.dist = THREE.MathUtils.clamp(goal.dist * f, 3.1, farDist()); };
+view.addEventListener('wheel', e => { e.preventDefault(); if (playing && ending < 0) zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+addEventListener('keydown', e => {
+  if (!playing || ending >= 0 || (e.target as HTMLElement).tagName === 'BUTTON' && e.key === 'Enter') return;
+  const k = e.key;
+  if (k === 'ArrowLeft') goal.yaw -= .2; else if (k === 'ArrowRight') goal.yaw += .2;
+  else if (k === 'ArrowUp') goal.pitch = Math.min(1.35, goal.pitch + .1); else if (k === 'ArrowDown') goal.pitch = Math.max(.04, goal.pitch - .1);
+  else if (k === 'Escape' && away) look(0, .2);
+});
+
+function tap(kind: string) {
+  if (kind === 'winder') { s.hasWinder = true; sfx.pick(); say('태엽 열쇠를 집었다. 꽂을 곳이 있을 것이다.'); hud(); save(); return; }
+  if (kind === 'clock') {
+    if (s.stage === 1 && s.hasWinder && !s.wound) { s.wound = true; sfx.wind(); say('태엽이 감겼다. 이제 바늘을 끌어 돌릴 수 있다.'); look(Math.PI, .08); hud(); save(); }
+    else { if (s.stage <= 1 && !s.wound) say('바늘이 꿈쩍도 하지 않는다. 아래쪽에 작은 구멍이 있다.'); look(Math.PI, .08); }
+    return;
+  }
+  if (kind === 'lamp') {
+    dark = !dark; sfx.lamp();
+    say(!dark ? '불을 다시 켰다.' : s.stage < 3 ? '램프를 끄자 촛불도 함께 꺼졌다. 어둠 속에서 무언가 빛난다.' : '방이 어두워졌다.'); return;
+  }
+  if (kind === 'wallclock') { away = true; $('back').hidden = false; goal.target.set(-2.9, 2.5, -7.9); goal.yaw = cam.yaw = near(cam.yaw, 0); goal.yaw = 0; goal.pitch = 0; goal.dist = Math.max(4, Math.min(6, fit(1.4, 1.4))); say('벽시계는 멈춰 있다.'); return; }
+  if (kind === 'key') { finish(); return; }
+  if (kind === 'door') { say('잠겨 있다. 열쇠가 필요하다.'); return; }
+  if (kind === 'candle') { say('촛불이 조용히 흔들린다.'); return; }
+  if (kind === 'books') { say('오래된 백과사전이다. 상자 이야기는 없다.'); return; }
+  if (s.stage >= 3) return;
+  if (kind === 'bay' || kind === 'wheel') { if (s.stage < 2) say('덮개가 단단히 닫혀 있다.'); look(-Math.PI / 2, .1); return; }
+  if (kind === 'ring') { look(Math.PI / 2, .1); return; }
+  if (kind in FACE_YAW) look(FACE_YAW[kind], .1);
+}
+
+// ── 결말 ───────────────────────────────────────────────
+const keyFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+const keyIn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), roll = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
+const played = new Set<string>();
+const once = (k: string, f: () => void) => { if (!played.has(k)) { played.add(k); f(); } };
+function finish() {
+  advance(s); store.clear(); ending = 0; played.clear(); dark = false; sfx.pick();
+  keyFrom.p.copy(w.key.position); keyFrom.q.copy(w.key.quaternion);
+  cam.yaw = near(cam.yaw, 0); goal.yaw = -.25; goal.pitch = .1; goal.dist = 3.4; goal.target.copy(KEYHOLE);
+  document.body.classList.add('ending');
+}
+const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+function runEnding(dt: number) {
+  ending += dt; const t = ending, sc = 1 - .45 * ease(t / 2);
+  w.key.scale.setScalar(sc);
+  const out = KEYHOLE.clone(); out.z += .75 - .42 * ease((t - 2.4) / .7);
+  w.key.position.lerpVectors(keyFrom.p, out, ease(t / 2.3)); w.key.position.y += Math.sin(ease(t / 2.3) * Math.PI) * .5;
+  w.key.quaternion.slerpQuaternions(keyFrom.q, roll.setFromAxisAngle(zAxis, -Math.PI / 2 * ease((t - 3.3) / .6)).multiply(keyIn), ease(t / 2.1));
+  if (t > 3) once('in', () => sfx.tick());
+  if (t > 3.8) once('turn', () => sfx.clunk());
+  if (t > 4.4) {
+    once('door', () => { sfx.door(); w.door.attach(w.key); goal.target.set(DOOR.x, .2, DOOR.z); goal.dist = 5.4; goal.yaw = 0; });
+    const o = ease((t - 4.4) / 2.6);
+    w.door.rotation.y = o * 1.45;
+    (w.doorLight.material as THREE.MeshBasicMaterial).color.setRGB(1.5 * o, 1.15 * o, .7 * o); w.doorGlow.intensity = 26 * o;
+  }
+  if (t > 6.3) { goal.dist = 2.6; }
+  if (t > 7) once('end', () => {
+    sfx.solve();
+    const m = Math.floor(s.seconds / 60), q = Math.floor(s.seconds % 60);
+    $('result').textContent = `${m}분 ${q}초 · 힌트 ${s.hints}번`;
+    $('end').hidden = false; $('again').focus();
+  });
+}
+
+// ── 매 프레임 ──────────────────────────────────────────
+let aligned = 0;
+function update(dt: number, now: number) {
+  if (playing && ending < 0) s.seconds += dt;
+  if (!playing && !calm) goal.yaw += dt * .06;
+
+  // 카메라
+  const ck = ending >= 0 ? 1.7 : 6;
+  cam.target.lerp(goal.target, 1 - Math.exp(-(ending >= 0 ? 1.7 : 4) * dt));
+  cam.yaw = damp(cam.yaw, goal.yaw, ck, dt); cam.pitch = damp(cam.pitch, goal.pitch, ck, dt); cam.dist = damp(cam.dist, goal.dist, ck, dt);
+  if (!away && ending < 0) goal.target.copy(homeTarget());
+  camera.position.copy(cam.target).addScaledVector(dirOf(cam.yaw, cam.pitch), cam.dist); camera.lookAt(cam.target);
+
+  // 고리
+  const moving = drag?.kind === 'ring' ? ringsMovedBy(drag.index) : [];
+  w.rings.forEach((g, i) => { const live = moving.includes(i); g.rotation.z = dampAngle(g.rotation.z, -(s.rings[i] * 30 * RAD + (live ? drag!.delta : 0)), live ? 40 : 14, dt); });
+  // 서랍과 태엽 열쇠
+  w.drawer.position.z = damp(w.drawer.position.z, s.stage >= 1 ? .5 : 0, 3, dt);
+  w.winder.visible = !s.hasWinder || s.wound;
+  if (s.wound && w.winder.parent !== w.hole) { w.hole.add(w.winder); w.winder.position.set(0, 0, .16); w.winder.rotation.set(0, 0, 0); w.winder.scale.setScalar(.62); }
+  if (s.wound) w.winder.rotation.z = damp(w.winder.rotation.z, -TAU, 2.2, dt);
+  // 시계
+  const hd = drag?.kind === 'hand' ? drag : null;
+  const run = s.stage >= 2 ? now * .00002 : 0;
+  w.clock.hour.rotation.z = dampAngle(w.clock.hour.rotation.z, -(hourAngle() + (hd?.hand === 'hour' ? hd.delta : 0) + run / 12), 16, dt);
+  w.clock.minute.rotation.z = dampAngle(w.clock.minute.rotation.z, -(minuteAngle() + (hd?.hand === 'minute' ? hd.delta : 0) + run), 16, dt);
+  // 덮개와 기호 원통. 아래로 끌면 다음 기호
+  w.shell.rotation.x = damp(w.shell.rotation.x, s.stage >= 2 ? -Math.PI : 0, 2.4, dt);
+  w.wheels.forEach((g, i) => { const live = drag?.kind === 'wheel' && drag.index === i; g.rotation.x = dampAngle(g.rotation.x, s.wheels[i] * 45 * RAD + (live ? drag!.delta : 0), live ? 40 : 14, dt); });
+  // 뚜껑과 톱니
+  const open = s.stage >= 3;
+  w.lids.forEach((g, i) => { g.rotation.z = damp(g.rotation.z, open ? (i ? -1 : 1) * 150 * RAD : 0, 1.8, dt); });
+  for (const g of w.gears) g.rotation.y += g.userData.speed * dt * (open ? 2.2 : 0);
+  w.wellLight.intensity = damp(w.wellLight.intensity, open ? 2.4 : 0, 1.5, dt);
+  w.gems.forEach((m, i) => { m.emissiveIntensity = damp(m.emissiveIntensity, s.stage > i ? 1.1 : 0, 2, dt); });
+
+  // 조각: 카메라에서 본 겉보기 크기가 같도록, 거리만큼 키우며 시선 위에서 민다
+  w.key.visible = open;
+  if (open && ending < 0) {
+    const gap = Math.acos(Math.min(1, dirOf(cam.yaw, cam.pitch).dot(dirOf(KEY_YAW, KEY_PITCH))));
+    aligned = s.stage === 3 && gap < .045 && !drag ? aligned + dt : 0;
+    if (aligned > .25) { advance(s); aligned = 0; solved(); }
+    const merged = s.stage >= 4;
+    w.keyMat.emissiveIntensity = damp(w.keyMat.emissiveIntensity, merged ? .35 : .05 + .9 * Math.max(0, 1 - gap / .6) ** 2, 4, dt);
+    w.parts.forEach(p => {
+      p.userData.now = damp(p.userData.now ?? 0, merged ? 0 : p.userData.off, merged ? 2.5 : 1.6, dt);
+      p.scale.setScalar(1 - p.userData.now / cam.dist); p.position.z = p.userData.now;
+    });
+    if (merged) { w.key.position.y = KEY_AT.y + (calm ? 0 : Math.sin(now * .0016) * .03); }
+  } else if (ending >= 0) { for (const p of w.parts) { p.scale.setScalar(1); p.position.z = 0; } runEnding(dt); }
+
+  // 빛
+  darkness = damp(darkness, dark ? 1 : 0, 5, dt);
+  const lit = 1 - darkness, fl = calm ? 1 : 1 + Math.sin(now * .011) * .05 + Math.sin(now * .027) * .04;
+  scene.environmentIntensity = .035 + .385 * lit;
+  w.spot.intensity = 420 * lit; w.lampLight.intensity = 6 * lit * fl; w.candleLight.intensity = 5 * lit * (2 - fl);
+  w.moon.intensity = .9 - darkness * .45;
+  for (const f of w.flames) f.visible = lit > .3;
+  for (const g of w.glow) (g.material as THREE.MeshBasicMaterial).opacity = Math.max(0, darkness - .3) / .7;
+  if (!calm) { w.dust.rotation.y = now * .00002; w.dust.position.y = Math.sin(now * .0002) * .2; }
+}
+
+// 두 프레임 사이가 계속 24ms 를 넘으면 화질을 한 단계 내린다
+let slow = 0, frames = 0;
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const raw = now - last; last = now;
+  update(THREE.MathUtils.clamp(raw / 1000, 0, .05), now); // 첫 프레임은 raw 가 음수일 수 있다
+  composer.render();
+  if (autoQuality && !document.hidden && raw < 500 && quality < 2) {
+    frames++; if (raw > 24) slow++;
+    if (frames >= 90) { if (slow > 55) { quality++; resize(); } frames = slow = 0; }
+  }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', save);
+
+// ── 화면 버튼 ──────────────────────────────────────────
+function begin(state: State) {
+  s = state; playing = true; startAudio(); hud();
+  $('intro').hidden = true; $('hud').hidden = false;
+  look(s.stage >= 3 ? .3 : .45, s.stage >= 3 ? .42 : .28, farDist());
+  say(s.stage ? '다시 상자 앞에 앉았다.' : '문이 잠겼다. 책상 위에는 상자 하나뿐이다. 끌어서 둘러보자.', 6000);
+}
+$('back').onclick = () => look(0, .2);
+$('hint').onclick = () => {
+  const list = HINTS[s.stage]; if (!list.length) return;
+  if (s.hintLevel < list.length) { s.hintLevel++; s.hints++; save(); }
+  say(list[s.hintLevel - 1], 9000); hud();
+};
+$('sound').onclick = () => { setMuted(!muted); $('sound').textContent = muted ? '소리 꺼짐' : '소리 켜짐'; };
+$('again').onclick = () => location.reload();
+const saved = store.get();
+$('loading').hidden = true; $('start').hidden = false; $('start').textContent = saved ? '이어서 하기' : '상자 열기';
+$('start').onclick = () => begin(saved ?? newState());
+$('fresh').hidden = !saved; $('fresh').onclick = () => { store.clear(); begin(newState()); };
+
+if (import.meta.env.DEV) Object.assign(window, { __game: { get s() { return s; }, cam, goal, w, camera, THREE, begin, look, setDark: (v: boolean) => { dark = v; }, get quality() { return quality; } } });
