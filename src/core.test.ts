@@ -23,4 +23,10 @@ test('저장값이 깨졌으면 버린다', () => {
   expect(load(JSON.stringify({ ...newState(), stage: 9 }))).toBeNull();
   expect(load(JSON.stringify(newState()))).toEqual(newState());
 });
+test('다른 방의 저장값', () => {
+  const s = newState(3); expect(load(JSON.stringify(s), 3)).toEqual(s);
+  s.p[0] = [1, 2, 0]; expect(load(JSON.stringify(s), 3)).toEqual(s);
+  s.p[1] = [0]; expect(load(JSON.stringify(s), 3)).toBeNull();
+  expect(load(JSON.stringify(newState(2)), 4)).toBeNull();
+});
 test('단계마다 힌트가 있다', () => expect(HINTS.slice(0, 5).every(h => h.length > 0)).toBe(true));

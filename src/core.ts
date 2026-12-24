@@ -1,4 +1,5 @@
-// 퍼즐 규칙과 저장. 화면(three)은 모른다.
+// 첫째 방 퍼즐 규칙과 저장. 화면(three)은 모른다.
+import { ROOMS } from './rules';
 export type Stage = 0 | 1 | 2 | 3 | 4 | 5; // 고리 / 시계 / 기호 / 조각 / 열쇠 집기 / 탈출
 export interface State {
   stage: Stage;
@@ -11,14 +12,19 @@ export interface State {
   hints: number;
   hintLevel: number;    // 지금 단계에서 본 힌트 수
   seconds: number;
+  // 2 ~ 4번째 방: 면마다(앞, 오른쪽, 뒤, 왼쪽). stage 는 0 에서 다 풀면 바로 4 가 된다
+  solved: boolean[];
+  p: number[][];
+  lv: number[];         // 면마다 본 힌트 수
 }
 export const GLYPHS = ['sun', 'moon', 'star', 'eye', 'wave', 'leaf', 'peak', 'glass'] as const;
 export const TIME = { hour: 7, minute: 20 };
 export const CODE = [1, 3, 5, 2]; // 앞, 오른쪽, 뒤, 뚜껑에 야광으로 숨어 있다
 
-export const newState = (): State => ({
+export const newState = (room = 1): State => ({
   stage: 0, rings: [2, 8, 3], hasWinder: false, wound: false, hour: 0, minute: 0,
   wheels: [0, 0, 0, 0], hints: 0, hintLevel: 0, seconds: 0,
+  solved: [false, false, false, false], p: (ROOMS[room] ?? []).map(r => r.start), lv: [0, 0, 0, 0],
 });
 export const mod = (n: number, m: number) => ((n % m) + m) % m;
 
@@ -59,19 +65,24 @@ export const HINTS: string[][] = [
   [],
 ];
 
-const KEY = 'locked-study-v1';
-export function load(raw: string | null): State | null {
+const key = (room: number) => (room === 1 ? 'locked-study-v1' : `locked-study-r${room}`), DONE = 'locked-study-done';
+export function load(raw: string | null, room = 1): State | null {
   try {
     const s = JSON.parse(raw ?? 'null');
     const ints = (a: unknown, n: number, max: number) => Array.isArray(a) && a.length === n && a.every(v => Number.isInteger(v) && v >= 0 && v < max);
     const ok = s && Number.isInteger(s.stage) && s.stage >= 0 && s.stage < 5 && ints(s.rings, 3, 12) && ints(s.wheels, 4, 8) &&
       ints([s.hour, s.minute], 2, 60) && s.hour < 12 && [s.hints, s.hintLevel, s.seconds].every(v => Number.isFinite(v) && v >= 0);
-    return ok ? { ...newState(), ...s } : null;
+    if (!ok) return null;
+    const o: State = { ...newState(room), ...s }, rules = ROOMS[room] ?? [];
+    const fine = o.p.length === rules.length && rules.every((r, i) => ints(o.p[i], r.id === 'stroke' ? o.p[i].length : r.start.length, 40)) && o.solved.length === 4 && ints(o.lv, 4, 99);
+    return fine ? o : null;
   } catch { return null; }
 }
 // 저장소가 막힌 브라우저(사생활 보호 모드)에서도 게임은 돌아야 한다
 export const store = {
-  get: () => { try { return load(localStorage.getItem(KEY)); } catch { return null; } },
-  set: (s: State) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 저장만 안 됨 */ } },
-  clear: () => { try { localStorage.removeItem(KEY); } catch { /* 저장만 안 됨 */ } },
+  get: (room: number) => { try { return load(localStorage.getItem(key(room)), room); } catch { return null; } },
+  set: (room: number, s: State) => { try { localStorage.setItem(key(room), JSON.stringify(s)); } catch { /* 저장만 안 됨 */ } },
+  clear: (room: number) => { try { localStorage.removeItem(key(room)); } catch { /* 저장만 안 됨 */ } },
+  done: (): number[] => { try { const a = JSON.parse(localStorage.getItem(DONE) ?? '[]'); return Array.isArray(a) ? a : []; } catch { return []; } },
+  finish: (room: number) => { try { localStorage.setItem(DONE, JSON.stringify([...new Set([...store.done(), room])])); } catch { /* 저장만 안 됨 */ } },
 };

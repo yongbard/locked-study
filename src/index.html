@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0705">
-<meta name="description" content="잠긴 서재에서 황동 상자를 풀어 문 열쇠를 찾는 3D 퍼즐 방 탈출">
+<meta name="description" content="잠긴 서재 네 곳에서 퍼즐 상자를 풀어 문 열쇠를 찾는 3D 퍼즐 방 탈출">
 <title>잠긴 서재</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23170d08'/><circle cx='16' cy='12' r='5' fill='none' stroke='%23e0a950' stroke-width='3'/><path d='M16 17v10m0-3h5' stroke='%23e0a950' stroke-width='3'/></svg>">
 </head>
@@ -13,19 +13,21 @@
 <div id="shade"></div>
 <div id="hud" hidden>
   <div id="item" hidden>태엽 열쇠</div>
+  <button id="redo" hidden>다시 놓기</button>
   <p id="say" role="status"></p>
   <nav><button id="hint">힌트</button><button id="back" hidden>물러나기</button><button id="sound">소리 켜짐</button></nav>
 </div>
 <main id="intro">
   <h1>잠긴 서재</h1>
-  <p>문은 잠겼고, 책상 위에는 상자 하나.<br>열쇠는 그 안에 있다.</p>
+  <p id="lead"></p>
   <div id="loading"><div class="track"><div id="bar"></div></div><span id="loadmsg">방을 꾸미는 중</span></div>
   <button id="start" class="main" hidden>상자 열기</button>
   <button id="fresh" hidden>처음부터</button>
+  <nav id="rooms" aria-label="방 고르기"></nav>
   <small>끌어서 둘러보기 · 상자를 눌러 다가가기 · 다가간 뒤에는 끌어서 장치 돌리기</small>
 </main>
 <main id="end" hidden>
-  <h1>탈출했다</h1>
+  <h1 id="endtitle">탈출했다</h1>
   <p id="result"></p>
   <button id="again" class="main">다시 하기</button>
 </main>

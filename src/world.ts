@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CODE, TIME } from './core';
+import { type Panel, makePanel } from './panels';
+import { ROOMS, type Rule } from './rules';
 import { canvasTex, dial, engraved, luminous, plaque, rng, scratches, sunburst, tree, wheelBand } from './textures';
 
 export const W = 2.4, H = 1.7, D = 2, BASE = .14;            // 상자 크기, 발 높이
@@ -32,7 +34,9 @@ function worldUV<T extends THREE.BufferGeometry>(g: T, scale: number): T {
 }
 const rbox = (w: number, h: number, d: number, r = .02) => worldUV(new RoundedBoxGeometry(w, h, d, 3, r), .6);
 
-export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, onProgress: (f: number) => void) {
+/** 방마다 다른 색: 금속, 묵은 금속, 상자와 문의 칠, 벽 */
+const LOOK: Record<number, [string, string, string, string]> = { 1: ['#c9954a', '#7d5a2c', '#a5705a', '#c9a184'], 2: ['#c3c8d2', '#6d7482', '#16264f', '#8a9cc4'], 3: ['#d58d66', '#7c4835', '#351545', '#b590c4'], 4: ['#cdb976', '#4d7d6b', '#0c4a4c', '#86b8ae'] };
+export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, num: number, onProgress: (f: number) => void) {
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_u, a, b) => onProgress(a / b);
   const base = import.meta.env.BASE_URL + 'assets/';
@@ -55,8 +59,8 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
 
   const scr = scratches();
   const metal = (color: string, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness: 1, roughness, roughnessMap: scr });
-  const brass = metal('#c9954a', .52), oldBrass = metal('#7d5a2c', .8), steel = metal('#9aa0a6', .5), iron = metal('#3a3431', .85);
-  const wood = pbr('rosewood_veneer1', .8, { color: '#a5705a', clearcoat: .55, clearcoatRoughness: .22, roughness: .8 });
+  const [C1, C2, C3, C4] = LOOK[num], brass = metal(C1, .52), oldBrass = metal(C2, .8), steel = metal('#9aa0a6', .5), iron = metal('#3a3431', .85);
+  const wood = pbr('rosewood_veneer1', .8, { ...(num > 1 && { map: null }), color: C3, clearcoat: .55, clearcoatRoughness: .22, roughness: .8 });
   const ebony = pbr('rosewood_veneer1', 1, { color: '#3b2620', clearcoat: .4, clearcoatRoughness: .3 });
 
   const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, shadow = true) => {
@@ -72,7 +76,7 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
 
   // ── 방 ─────────────────────────────────────────────
   const room = new THREE.Group(); scene.add(room);
-  const panel = pbr('dark_paneled_wood', .16, { color: '#c9a184' });
+  const panel = pbr('dark_paneled_wood', .16, { color: C4 });
   const wall = (w: number, h: number, x: number, y: number, z: number, ry: number) => {
     const g = new THREE.PlaneGeometry(w, h), p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + x, p.getY(i) + y);
@@ -179,15 +183,26 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
     add(parent, new THREE.PlaneGeometry(w, .17), facee, 0, y, .0195);
   };
 
+  // 2번째 방부터: 면마다 퍼즐 하나와 보석 한 쌍
+  const panels: { g: THREE.Group; rule: Rule; panel: Panel }[] = [];
+  const gemMat = () => new THREE.MeshPhysicalMaterial({ color: '#4a1210', roughness: .08, metalness: .1, clearcoat: 1, emissive: '#ff3a14', emissiveIntensity: 0, flatShading: true });
+  let gems: THREE.MeshPhysicalMaterial[] = [];
+  if (num > 1) [front, right, back, left].forEach((f, i) => {
+    const rule = ROOMS[num][i], g = new THREE.Group(), m = gemMat(); g.position.y = .14; f.add(g); gems.push(m);
+    panels.push({ g, rule, panel: makePanel(rule, { add, rbox, brass, oldBrass, steel, iron, ebony }, g) }); plate(f, rule.plate, -.625, 1.26);
+    for (const s of [-1, 1]) { add(f, new THREE.TorusGeometry(.05, .013, 12, 32), brass, s * .755, -.625, .02); add(f, new THREE.IcosahedronGeometry(.047, 1), m, s * .755, -.625, .02); }
+  });
+  // 첫째 방의 네 면
+  const one = num > 1 ? null : (() => {
   // 앞: 햇살 원판과 단계 보석
   add(front, new THREE.CylinderGeometry(.64, .67, .05, 72).rotateX(Math.PI / 2), brass, 0, .1, .015);
   add(front, new THREE.CircleGeometry(.62, 72), engraved(1024, 1024, sunburst, brass), 0, .1, .0415);
   add(front, new THREE.SphereGeometry(.17, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, .5), oldBrass, 0, .1, .04);
   add(front, new THREE.TorusGeometry(.17, .018, 12, 48), brass, 0, .1, .045);
-  const gems = [0, 1, 2, 3].map(i => {
+  gems = [0, 1, 2, 3].map(i => {
     const a = (135 - i * 90) * RAD, x = Math.cos(a) * .484, y = .1 + Math.sin(a) * .484;
     add(front, new THREE.TorusGeometry(.066, .016, 12, 32), brass, x, y, .05);
-    const m = new THREE.MeshPhysicalMaterial({ color: '#4a1210', roughness: .08, metalness: .1, clearcoat: 1, emissive: '#ff3a14', emissiveIntensity: 0, flatShading: true });
+    const m = gemMat();
     add(front, new THREE.IcosahedronGeometry(.062, 1), m, x, y, .05); return m;
   });
   plate(front, '문은 상자가 열어 준다', -.66, 1.3);
@@ -246,6 +261,8 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
   add(shell, new THREE.CylinderGeometry(.335, .335, 1.42, 64, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2), shellMat);
   for (const x of [-.5, -.25, 0, .25, .5]) add(shell, new THREE.TorusGeometry(.337, .01, 8, 48, Math.PI).rotateZ(-Math.PI / 2).rotateY(-Math.PI / 2), oldBrass, x);
   plate(left, '빛이 사라져야 보이는 것이 있다', -.58, 1.5);
+  return { rings, ringBase, drawer, winder, winderSpot, hole, clock: clk, bay, wheels, shell };
+  })();
 
   // 뚜껑
   const lids = [-1, 1].map(s => {
@@ -275,14 +292,14 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
   const wellLight = new THREE.PointLight('#ffb35c', 0, 4, 2); wellLight.position.set(0, well + .75, 0); box.add(wellLight);
 
   // 야광 기호
-  const glow = [
+  const glow = num > 1 ? [] : [
     { p: front, x: .92, y: -.36 }, { p: right, x: -.79, y: .5 }, { p: back, x: -.93, y: .5 },
   ].map(({ p, x, y }, i) => lum(p, i, x, y, .012));
   function lum(p: THREE.Object3D, i: number, x: number, y: number, z: number) {
     const m = new THREE.MeshBasicMaterial({ map: luminous(CODE[i], i + 1), color: new THREE.Color(.35, 1.5, 1.15), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const o = add(p, new THREE.PlaneGeometry(.3, .375), m, x, y, z, false); o.receiveShadow = false; return o;
   }
-  const topGlow = lum(lids[1], 3, -W / 4, 0, .1); topGlow.position.set(-W / 4, .092, 0); topGlow.rotation.x = -Math.PI / 2; glow.push(topGlow);
+  if (num === 1) { const topGlow = lum(lids[1], 3, -W / 4, 0, .1); topGlow.position.set(-W / 4, .092, 0); topGlow.rotation.x = -Math.PI / 2; glow.push(topGlow); }
 
   // 열쇠 조각. 로컬 +z 가 정답 시선이고, off 만큼 시선 방향으로 흩어져 있다
   const key = tag(new THREE.Group(), 'key'); key.position.copy(KEY_AT); key.lookAt(KEY_AT.clone().add(dirOf(KEY_YAW, KEY_PITCH))); scene.add(key);
@@ -328,6 +345,7 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
   const dustMap = canvasTex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); });
   const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: dustMap, color: '#ffcf96', size: .028, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(dust);
 
-  return { box, rings, ringBase, drawer, winder, winderSpot, hole, clock: clk, bay, wheels, shell, lids, gears, wellLight, glow, gems, key, keyMat, parts, door, doorLight, doorGlow, lamp, flames, spot, lampLight, candleLight, moon, dust,
+  // one 은 첫째 방에만 있다. main.ts 가 방 번호를 보고 쓴다
+  return { ...one!, panels, box, lids, gears, wellLight, glow, gems, key, keyMat, parts, door, doorLight, doorGlow, lamp, flames, spot, lampLight, candleLight, moon, dust,
     faces: { front, right, back, left }, targets: [box, room, lamp, candle, books, key] as THREE.Object3D[] };
 }

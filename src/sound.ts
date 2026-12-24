@@ -39,5 +39,6 @@ export const sfx = {
   pick: () => { tone(1320, .5, .1); tone(1980, .7, .07, .07); },
   wind: () => { for (let i = 0; i < 14; i++) burst(2400 + (i % 2) * 500, .035, .5, i * .085, 5); },
   lamp: () => { burst(1500, .05, .6, 0, 3); burst(300, .3, .2, .03); },
+  bell: (f: number) => { tone(f, 1.6, .16); tone(f * 2.76, .8, .05); tone(f * 5.4, .3, .02); },
   door: () => { for (let i = 0; i < 26; i++) tone(170 + Math.sin(i * .9) * 28 + i * 3, .12, .045, i * .07, 'sawtooth'); burst(220, 1.4, .3); },
 };

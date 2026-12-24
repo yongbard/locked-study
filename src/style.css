@@ -11,9 +11,21 @@ button.main { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-w
 #hud button { pointer-events: auto; }
 #hud nav { position: absolute; right: 16px; left: 16px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; }
 #item { position: absolute; left: 16px; padding: 10px 16px; border-left: 3px solid #e0a950; background: rgba(20, 12, 7, .72); font-size: 15px; }
+#redo { position: absolute; left: 16px; }
+#rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(620px, 100%); }
+#rooms button { padding: 8px 6px; line-height: 1.45; font-size: 14px; }
+#rooms button[aria-current] { border-color: #f4cd86; background: rgba(224, 169, 80, .24); }
+#rooms small { display: block; font-size: 12px; min-height: 1.45em; }
+@media (max-width: 560px) { #rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #hud #back { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-weight: 700; }
 #say { position: absolute; left: 50%; padding: 8px 18px; background: rgba(12, 7, 4, .66); border-radius: 4px; top: calc(max(16px, env(safe-area-inset-top)) + 56px); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; font-size: 17px; line-height: 1.6; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 14px #000; opacity: 0; transition: opacity .4s; }
 #say.on { opacity: 1; }
+/* 다가가 있는 동안 안내 글과 버튼이 장치를 가리지 않게: 가로 화면은 옆, 세로 화면은 아래 */
+.near #say { top: auto; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 64px); }
+@media (min-aspect-ratio: 13/10) {
+  .near #say { bottom: auto; top: 30%; left: 16px; transform: none; max-width: 19vw; text-align: left; font-size: 15px; padding: 10px 14px; }
+  #hud #back { position: absolute; right: 0; bottom: 56px; }
+}
 main { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 16px; padding: 24px 24px max(40px, env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent 25%, rgba(8, 4, 2, .88) 78%); }
 h1 { font-size: clamp(44px, 11vw, 84px); font-weight: 700; line-height: 1.1; text-shadow: 0 2px 24px #000; }
 main p { font-size: 18px; line-height: 1.7; color: #e2cda6; }
