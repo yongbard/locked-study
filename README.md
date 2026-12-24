@@ -8,8 +8,8 @@
 
 ## 현재 상태
 첫 판 완성 (2026-12-24). 퍼즐 4개 + 탈출 장면, 힌트, 이어서 하기, 합성 소리.
-- 배포: 아직 안 함. 예정 주소 https://yongbard.github.io/locked-study/ (레포 yongbard/locked-study, main push → Actions 가 시험·빌드·배포)
-- 남음: 배포, 링크 모음(links_hub_261216)에 추가, 실제 폰에서 프레임과 손가락 조작 확인
+- 배포: https://yongbard.github.io/locked-study/ (레포 yongbard/locked-study, main push → Actions 가 시험·빌드·배포)
+- 남음: 실제 폰에서 프레임과 손가락 조작 확인
 
 퍼즐 순서와 답
 1. 오른쪽 면 고리: 바깥 → 가운데 → 안쪽 순서로 돌려 나무 그림을 맞춘다. 고리를 돌리면 바로 안쪽 고리도 같이 돈다.
@@ -38,7 +38,7 @@ puzzle_box_261224/
 │   ├── public/assets/            배포되는 에셋 (npm run assets 가 씀)
 │   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play(끝까지 자동 플레이)
 ├── data/                         원본 에셋, 캡처 (git 에 안 넣음)
-└── conversations/                대화 기록
+└── conversations/                대화 기록 (git 에 안 넣음)
 ```
 
 ## 실행
