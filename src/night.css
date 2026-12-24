@@ -1,0 +1,40 @@
+/* 최종 테마에서만 쓰는 화면 */
+.night #intro { background: linear-gradient(rgba(8, 9, 10, .5), rgba(8, 6, 4, .9) 70%); }
+#time { position: absolute; right: 16px; padding: 8px 12px; background: rgba(12, 14, 16, .6); border-radius: 4px; font-size: 14px; font-variant-numeric: tabular-nums; color: #e9d9ae; }
+#bag { position: absolute; left: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.night #bag button { font-size: 14px; padding: 0 12px; border-left: 3px solid #efb92b; }
+.night #say { top: calc(max(16px, env(safe-area-inset-top)) + 64px); }
+.night.near #say { top: auto; }
+#years { position: absolute; left: 0; right: 0; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 60px); display: grid; gap: 8px; justify-content: center; justify-items: center; }
+#chips, #turn { display: flex; gap: 6px; }
+#years button { padding: 0 12px; }
+#years [aria-current] { border-color: #f4cd86; background: rgba(224, 169, 80, .3); }
+.near #years ~ #say { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 166px); }
+#hud nav { gap: 6px; }
+@media (max-width: 480px) { .night #hud nav button { padding: 0 11px; font-size: 14px; } }
+#bars::before, #bars::after { content: ''; position: fixed; left: 0; right: 0; height: 11vh; background: #050403; transition: transform .6s; pointer-events: none; }
+#bars::before { top: 0; transform: translateY(-101%); }
+#bars::after { bottom: 0; transform: translateY(101%); }
+.cine #bars::before, .cine #bars::after { transform: none; }
+.cine #hud > * { visibility: hidden; }
+#line { position: fixed; left: 50%; bottom: 14vh; transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100% - 40px)); padding: 10px 20px; text-align: center; text-wrap: balance; font-size: clamp(18px, 2.4vw, 23px); line-height: 1.65; color: #fbf1da; background: rgba(8, 7, 6, .58); border-radius: 4px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#line.on { opacity: 1; pointer-events: auto; }
+#white { position: fixed; inset: 0; background: #fff6e2; opacity: 0; pointer-events: none; }
+#desk { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); background: rgba(9, 8, 7, .9); }
+#tabs { display: flex; gap: 6px; overflow-x: auto; flex: none; padding: 3px; scrollbar-width: thin; }
+#tabs button { flex: none; font-size: 14px; padding: 0 12px; }
+#tabs [aria-current] { border-color: #f4cd86; background: rgba(224, 169, 80, .3); }
+#page { flex: 1; min-height: 0; overflow: auto; display: grid; justify-content: safe center; align-content: safe center; }
+#sheet { display: block; width: min(calc(100vw - 24px), 640px); height: auto; cursor: zoom-in; box-shadow: 0 6px 40px #000; }
+#sheet.flat { width: min(calc(100vw - 24px), 1000px, 120vh); }
+#sheet.big { width: max(170vw, 900px); cursor: zoom-out; }
+@media (min-width: 700px) { #sheet.big { width: 1200px; } }
+#desk nav { display: flex; justify-content: center; gap: 10px; flex: none; }
+#card { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; perspective: 1200px; padding-bottom: 12vh; pointer-events: none; }
+#card > div { position: relative; width: min(82vw, 440px); aspect-ratio: 900 / 620; transform-style: preserve-3d; transition: transform 1.1s; }
+#card.flip > div { transform: rotateY(180deg); }
+#card canvas, #card p { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 10px; }
+#card p { transform: rotateY(180deg); display: grid; place-content: center; gap: 8px; background: #f0ead8; color: #26384a; border: 10px solid #26384a; font-size: 46px; font-weight: 700; }
+#card small { font-size: 18px; font-weight: 400; line-height: 1.6; }
+/* 마지막 흰 화면 위에 결과가 보이게 */
+.night #end { z-index: 6; }

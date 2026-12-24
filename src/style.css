@@ -48,3 +48,7 @@ main small { text-wrap: balance; }
 body.ending #hud { display: none; }
 @keyframes in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+#finale { width: min(920px, 100%); display: grid; }
+#finale button { padding: 10px; line-height: 1.45; font-size: 17px; font-weight: 700; border-color: #e0a950; background: linear-gradient(100deg, rgba(38, 56, 74, .92), rgba(110, 66, 40, .92)); }
+#finale button[aria-current] { border-color: #f4cd86; box-shadow: 0 0 0 1px #f4cd86 inset; }
+#finale small { display: block; font-size: 13px; font-weight: 400; }

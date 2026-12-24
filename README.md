@@ -4,12 +4,17 @@
 없음 (취미)
 
 ## 목적
-폰과 PC 브라우저에서 도는 고화질 3D 퍼즐 방 탈출. 난이도마다 성격이 다른 큰 맵 다섯 개(각 30분 안팎을 목표)와 짧은 방 네 개.
+폰과 PC 브라우저에서 도는 고화질 3D 퍼즐 방 탈출. 난이도마다 성격이 다른 큰 맵 다섯 개(각 30분 안팎을 목표), 이야기가 있는 최종 테마 하나(75분 목표), 짧은 방 네 개.
 
 ## 현재 상태
-큰 맵 5개(퍼즐 58개)와 짧은 방 4개(퍼즐 16개) (2026-12-24). 힌트, 이어서 하기, 가장 빠른 시간 기록.
+최종 테마 1개(자물쇠·장치 16개, 시간 옮기기 3번), 큰 맵 5개(퍼즐 58개), 짧은 방 4개(퍼즐 16개) (2026-12-24). 힌트, 이어서 하기, 가장 빠른 시간 기록.
 - 배포: https://yongbard.github.io/locked-study/ (레포 yongbard/locked-study, main push → Actions 가 시험·빌드·배포)
-- 남음: 실제 폰에서 프레임과 손가락 조작 확인, 사람이 풀 때 걸리는 시간 확인(30분은 어림)
+- 남음: 실제 폰에서 프레임과 손가락 조작 확인, 사람이 풀 때 걸리는 시간 확인(30분과 75분은 어림)
+
+최종 테마 「새벽역 유실물 보관소」 (문제는 늘 같다. 답은 src/night.ts)
+- 줄거리: 문을 닫는 역의 마지막 밤 근무자가 주인 없는 물건 셋(노란 우산, 카세트테이프, 카메라)을 돌려준다. 대합실의 큰 시계를 맞추면 같은 대합실이 1989, 2001, 2011년으로 바뀌고, 한 해에서 한 일이 다른 해에 남는다. 주인이 누구인지는 끝에 밝혀진다.
+- 진행: 뒤져서 서류를 모으고(서류 단추로 언제든 다시 봄), 읽고 추리해서 자물쇠를 연다. 75분이 지나도 끝나지 않는다. 힌트는 세 단계.
+- 참고한 것: 키이스케이프 「필름 바이 밥」의 75분, 드라마, 시간 순서를 쓰는 이야기, 영상 연출이라는 기획만. 문제와 이야기는 새로 만듦.
 
 큰 맵 (문제는 새로 시작할 때마다 달라진다)
 | 난이도 | 맵 | 퍼즐 | 성격 |
@@ -35,10 +40,10 @@
 4. 뚜껑 위 조각: 오른쪽 면과 뒷면 사이에서 살짝 내려다보면 열쇠 모양이 된다. 열쇠를 누르면 탈출.
 
 ## 데이터
-Poly Haven (https://polyhaven.com, CC0): 나무·가죽·바닥 재질 5개, 램프·촛대·책 모델 3개, 조명 fireplace. 큰 맵용으로 재질 5개(자갈·회벽·대리석·금속판 2), 모델 12개(화분·풀·흉상·석상·말·샹들리에 등), 조명 2개(symmetrical_garden_02, boiler_room)를 더 받음. 원본은 data/raw (git 에 안 넣음).
+Poly Haven (https://polyhaven.com, CC0): 나무·가죽·바닥 재질 5개, 램프·촛대·책 모델 3개, 조명 fireplace. 큰 맵용으로 재질 5개(자갈·회벽·대리석·금속판 2), 모델 12개(화분·풀·흉상·석상·말·샹들리에 등), 조명 2개(symmetrical_garden_02, boiler_room)를 더 받음. 최종 테마용으로 재질 4개, 모델 24개를 더 받음. 원본은 data/raw (git 에 안 넣음).
 
 ## 모델(출처)
-상자, 방, 시계, 톱니는 코드로 만든 모형. 글꼴은 고운바탕(SIL OFL, @fontsource/gowun-batang).
+상자, 방, 시계, 톱니는 코드로 만든 모형. 글꼴은 고운바탕(SIL OFL, @fontsource/gowun-batang), 손글씨는 나눔손글씨 펜(SIL OFL, @fontsource/nanum-pen-script). 최종 테마의 서류와 그림자 사람은 캔버스에 그림.
 
 ## 폴더 구조
 ```
@@ -47,7 +52,11 @@ puzzle_box_261224/
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
 ├── src/                          Vite 루트
 │   ├── index.html, style.css     화면
-│   ├── start.ts                  주소를 보고 큰 맵(big.ts)이나 짧은 방(main.ts)을 연다
+│   ├── start.ts                  주소를 보고 최종 테마(nightplay.ts), 큰 맵(big.ts), 짧은 방(main.ts)을 연다
+│   ├── nightplay.ts, night.css   최종 테마 진행: 둘러보기, 다가가기, 서류, 가방, 시간 옮기기, 장면
+│   ├── nightstage.ts             최종 테마의 보관소·대합실(네 시대)·승강장 모형과 빛
+│   ├── night.ts, night.test.ts   최종 테마의 내용(할 일, 답, 힌트, 저장)과 시험
+│   ├── papers.ts                 최종 테마의 서류 그림
 │   ├── big.ts                    큰 맵 진행: 둘러보기, 다가가기, 구역 옮기기, 물건, 결말
 │   ├── stage.ts                  큰 맵 다섯 장소의 모형과 빛
 │   ├── maps.ts, maps.test.ts     큰 맵의 내용(장치 자리, 잠긴 순서, 단서)과 저장, 끝까지 풀리는지 시험
@@ -61,7 +70,7 @@ puzzle_box_261224/
 │   ├── panels.ts                 퍼즐 모형 18종
 │   ├── sound.ts                  합성 소리
 │   ├── public/assets/            배포되는 에셋 (npm run assets 가 씀)
-│   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play·play2(첫째 방·나머지 방 끝까지 자동 플레이), shot2(나머지 방 캡처), play3·shot3(큰 맵 끝까지 자동 플레이·캡처)
+│   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play·play2(첫째 방·나머지 방 끝까지 자동 플레이), shot2(나머지 방 캡처), play3·shot3(큰 맵 끝까지 자동 플레이·캡처), playnight·shotnight(최종 테마)
 ├── data/                         원본 에셋, 캡처 (git 에 안 넣음)
 └── conversations/                대화 기록 (git 에 안 넣음)
 ```
@@ -70,7 +79,8 @@ puzzle_box_261224/
 게임: npm run dev (http://localhost:5173), 시험: npm test, 형 검사: npm run typecheck, 빌드: npm run build
 화면 확인(개발 서버를 켠 뒤): node src/tools/play.mjs 390 844, node src/tools/play2.mjs {방 2 ~ 4} 390 844, node src/tools/shot.mjs data/shots
 큰 맵 확인: node src/tools/play3.mjs {맵 1 ~ 5} 390 844, node src/tools/shot3.mjs {맵} 960 600 (끝에 near 를 붙이면 장치마다 가까이)
-맵 고르기: 주소 뒤에 ?map=1 ~ 5 (큰 맵), ?room=1 ~ 4 (짧은 방). 화질 고정: 주소 뒤에 ?q=0 (높음), 1, 2 (낮음). 없으면 느릴 때 스스로 내려간다.
+최종 테마 확인: node src/tools/playnight.mjs 390 844 (뒤에 막 0 ~ 4 를 붙이면 그 막부터), node src/tools/shotnight.mjs {look, near, paper} 960 600
+맵 고르기: 주소 뒤에 ?night=1 (최종 테마), ?map=1 ~ 5 (큰 맵), ?room=1 ~ 4 (짧은 방). 화질 고정: 주소 뒤에 ?q=0 (높음), 1, 2 (낮음). 없으면 느릴 때 스스로 내려간다.
 
 ## 경로
 로컬: C:\Users\USER\Desktop\yongbeom\puzzle_box_261224 (서버 없음)

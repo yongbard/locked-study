@@ -31,7 +31,17 @@ function burst(freq: number, dur: number, vol: number, delay = 0, q = 1.5) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(f).connect(g).connect(out); s.start(t);
 }
+/** 뒤에 깔리는 소리: 비, 바람. 빈 글이면 끈다 */
+let bed: { s: AudioBufferSourceNode; g: GainNode } | null = null;
+export function ambience(kind: '' | 'rain' | 'wind') {
+  if (!ctx) return; if (bed) { const b = bed; b.g.gain.setTargetAtTime(0, ctx.currentTime, .4); b.s.stop(ctx.currentTime + 2.5); bed = null; } if (!kind) return;
+  const s = noise(4), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.loop = true; f.type = kind === 'rain' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'rain' ? 1900 : 420; g.gain.value = 0; g.gain.setTargetAtTime(kind === 'rain' ? .07 : .12, ctx.currentTime, .8); s.connect(f).connect(g).connect(out); s.start(); bed = { s, g };
+}
 export const sfx = {
+  train: () => { burst(150, 4.5, .9, 0, .8); for (let i = 0; i < 14; i++) { burst(320, .09, .5, .3 + i * .3); burst(260, .09, .4, .42 + i * .3); } tone(311, 1.6, .07, .2, 'triangle'); tone(392, 1.6, .06, .2, 'triangle'); },
+  /** 장면에 까는 느린 가락 */
+  theme: () => { [392, 440, 523, 659, 587, 523, 440, 392, 523, 587, 784, 659].forEach((f, i) => { tone(f, 3, .06, i * .62); tone(f / 2, 3.4, .035, i * .62, 'triangle'); }); },
+  key: () => { tone(770, .12, .08); tone(1336, .12, .06); },
   tick: () => { burst(3200, .03, .5, 0, 4); tone(1700, .05, .05); },
   clunk: () => { burst(420, .14, 1.1); tone(95, .25, .5); tone(610, .3, .06); },
   slide: () => { for (let i = 0; i < 9; i++) burst(700 + i * 50, .09, .22, i * .06); },
