@@ -11,7 +11,7 @@ button.main { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-w
 #hud button { pointer-events: auto; }
 #hud nav { position: absolute; right: 16px; left: 16px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; }
 #item { position: absolute; left: 16px; padding: 10px 16px; border-left: 3px solid #e0a950; background: rgba(20, 12, 7, .72); font-size: 15px; }
-#back { position: absolute; right: 16px; }
+#hud #back { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-weight: 700; }
 #say { position: absolute; left: 50%; padding: 8px 18px; background: rgba(12, 7, 4, .66); border-radius: 4px; top: calc(max(16px, env(safe-area-inset-top)) + 56px); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; font-size: 17px; line-height: 1.6; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 14px #000; opacity: 0; transition: opacity .4s; }
 #say.on { opacity: 1; }
 main { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 16px; padding: 24px 24px max(40px, env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent 25%, rgba(8, 4, 2, .88) 78%); }

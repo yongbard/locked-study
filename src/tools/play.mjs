@@ -26,19 +26,26 @@ const spin = async (path, r, from, deg, z = .04) => {
 };
 await p.click('#start'); await wait(900);
 await p.screenshot({ path: `${out}/begin_${W}.png` });
-await look(Math.PI / 2, .1); await p.screenshot({ path: `${out}/rings_${W}.png` });
+const view = () => p.evaluate(() => { const g = window.__game.goal; return [g.yaw, g.pitch]; });
+const back = async () => { await p.click('#back'); await wait(1200); };
+await look(Math.PI / 2, .1, 7);
+{ const before = await st(), v = await view(); await spin('ringBase', .475, 20, 90); assert.deepEqual((await st()).rings, before.rings, '둘러보기에서 고리가 돌았다'); assert.notDeepEqual(await view(), v, '둘러보기에서 시점이 안 돌았다'); }
+await look(Math.PI / 2, .1, 7); await click('ringBase', .2, .2, .06); await wait(1300); assert.equal(await p.evaluate(() => window.__game.focus), 'right');
+const fixed = await view();
+{ await p.mouse.move(W * .5, H * .93); await p.mouse.down(); await p.mouse.move(W * .8, H * .8, { steps: 5 }); await p.mouse.up(); await spin('ringBase', .7, 0, 60); await spin('ringBase', .7, 0, -60); assert.deepEqual(await view(), fixed, '가까이 보기에서 시점이 움직였다'); }
+await p.screenshot({ path: `${out}/rings_${W}.png` });
 for (const [i, r] of [[2, .475], [1, .345], [0, .215]]) { const n = (await st()).rings[i]; await spin('ringBase', r, 20, n > 6 ? (12 - n) * 30 : -n * 30); }
 assert.equal((await st()).stage, 1, '고리'); await wait(2300);  await p.screenshot({ path: `${out}/drawer_${W}.png` });
 console.log('fps', await p.evaluate(() => new Promise(r => { let n = 0; const t = performance.now(), f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(Math.round(n / 1.5)); }; f(); })));
 await click('winder'); assert((await st()).hasWinder, '태엽 열쇠 집기');
 await p.screenshot({ path: `${out}/taken_${W}.png` });
-await look(0, .25, 7.3); await click('faces.front', -.5, .1, .05); await wait(1300);
-await look(Math.PI, .08); await click('clock.g', .2, .2, .05); assert((await st()).wound, '태엽 꽂기'); await wait(1300);
+await back(); await look(0, .25, 7.3); await click('faces.front', -.5, .1, .05); await wait(1300);
+await back(); await look(Math.PI, .08, 7); await click('clock.g', .2, .2, .05); assert((await st()).wound, '태엽 꽂기'); await wait(1300);
 await spin('clock.g', .42, 0, 120); await spin('clock.g', .2, 10, 210);
 assert.equal((await st()).stage, 2, '시계 ' + JSON.stringify(await st())); await wait(3000);
 await p.screenshot({ path: `${out}/wheels_${W}.png` });
-await look(W > H ? -.8 : -2.36, .35, 7.3); await click('lamp', 0, .7, 0); await wait(900); await p.screenshot({ path: `${out}/dark_${W}.png` });
-await look(-Math.PI / 2, .1);
+await back(); await look(W > H ? -.8 : -2.36, .35, 7.3); await click('lamp', 0, .7, 0); await wait(900); await p.screenshot({ path: `${out}/dark_${W}.png` });
+await look(-Math.PI / 2, .1, 7); await click('bay', 0, 0, .3); await wait(1300); assert.equal(await p.evaluate(() => window.__game.focus), 'left', '틈을 눌러도 다가가야 한다');
 for (const [i, n] of [[0, 1], [1, 3], [2, 5], [3, 2]]) for (let k = 0; k < n; k++) { await click(`wheels.${i}`, 0, 0, 0); await wait(260); }
 assert.equal((await st()).stage, 3, '기호'); await wait(3800);
 await p.screenshot({ path: `${out}/parts_${W}.png` });

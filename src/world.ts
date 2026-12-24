@@ -328,6 +328,6 @@ export async function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRender
   const dustMap = canvasTex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); });
   const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: dustMap, color: '#ffcf96', size: .028, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(dust);
 
-  return { box, rings, ringBase, drawer, winder, winderSpot, hole, clock: clk, wheels, shell, lids, gears, wellLight, glow, gems, key, keyMat, parts, door, doorLight, doorGlow, lamp, flames, spot, lampLight, candleLight, moon, dust,
+  return { box, rings, ringBase, drawer, winder, winderSpot, hole, clock: clk, bay, wheels, shell, lids, gears, wellLight, glow, gems, key, keyMat, parts, door, doorLight, doorGlow, lamp, flames, spot, lampLight, candleLight, moon, dust,
     faces: { front, right, back, left }, targets: [box, room, lamp, candle, books, key] as THREE.Object3D[] };
 }

@@ -12,10 +12,9 @@
 <canvas id="view" aria-label="3D 퍼즐 상자. 끌어서 둘러보고 눌러서 만집니다"></canvas>
 <div id="shade"></div>
 <div id="hud" hidden>
-  <button id="back" hidden>상자로 돌아가기</button>
   <div id="item" hidden>태엽 열쇠</div>
   <p id="say" role="status"></p>
-  <nav><button id="hint">힌트</button><button id="sound">소리 켜짐</button></nav>
+  <nav><button id="hint">힌트</button><button id="back" hidden>물러나기</button><button id="sound">소리 켜짐</button></nav>
 </div>
 <main id="intro">
   <h1>잠긴 서재</h1>
@@ -23,7 +22,7 @@
   <div id="loading"><div class="track"><div id="bar"></div></div><span id="loadmsg">방을 꾸미는 중</span></div>
   <button id="start" class="main" hidden>상자 열기</button>
   <button id="fresh" hidden>처음부터</button>
-  <small>끌어서 둘러보기 · 눌러서 살펴보기 · 두 손가락이나 휠로 확대</small>
+  <small>끌어서 둘러보기 · 상자를 눌러 다가가기 · 다가간 뒤에는 끌어서 장치 돌리기</small>
 </main>
 <main id="end" hidden>
   <h1>탈출했다</h1>

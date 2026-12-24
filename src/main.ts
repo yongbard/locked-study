@@ -9,7 +9,7 @@ import './style.css';
 import { HINTS, advance, check, mod, newState, ringsMovedBy, store, turnRing, type State } from './core';
 import { muted, setMuted, sfx, startAudio } from './sound';
 import { FONT } from './textures';
-import { CY, DOOR, KEYHOLE, KEY_AT, KEY_PITCH, KEY_YAW, buildWorld, dirOf } from './world';
+import { CY, DOOR, KEYHOLE, KEY_AT, KEY_PITCH, KEY_YAW, RING_R, buildWorld, dirOf } from './world';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -53,14 +53,18 @@ const homeTarget = () =>
   new THREE.Vector3(0, CY, 0);
 const cam = { target: new THREE.Vector3(0, CY, 0), yaw: -.9, pitch: .55, dist: 7 };
 const goal = { target: new THREE.Vector3(0, CY, 0), yaw: .45, pitch: .3, dist: 6 };
-let away = false; // 벽시계를 보는 중
-function look(yaw: number, pitch: number, dist = nearDist()) {
-  away = false; $('back').hidden = true;
+// 가까이 보는 곳. 있으면 카메라를 고정하고 끌기는 장치만 움직인다. 없으면 끌기는 카메라만 돌린다
+type Focus = 'front' | 'right' | 'back' | 'left' | 'wall';
+let focus: Focus | null = null;
+function look(yaw: number, pitch: number, dist = nearDist(), on: Focus | null = null) {
+  focus = on; $('back').hidden = !on;
   goal.target.copy(homeTarget());
   goal.yaw = cam.yaw + Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw)); // 가까운 쪽으로 돈다
   goal.pitch = pitch; goal.dist = dist;
 }
 const FACE_YAW: Record<string, number> = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 };
+const closeUp = (f: Exclude<Focus, 'wall'>, pitch = .1) => look(FACE_YAW[f], pitch, nearDist(), f);
+const stepBack = () => look(focus === 'wall' ? 0 : cam.yaw, .28, farDist());
 
 // ── 시작 준비 ──────────────────────────────────────────
 resize();
@@ -69,7 +73,7 @@ await document.fonts.load(`700 40px ${FONT}`, text).catch(() => { /* 기본 글�
 const w = await buildWorld(scene, renderer, f => { $('bar').style.width = `${f * 100}%`; }).catch(e => { $('loadmsg').textContent = '불러오지 못했어요. 새로고침해 주세요.'; throw e; });
 
 let dark = false, darkness = 0;
-let drag: null | { kind: 'orbit' | 'ring' | 'hand' | 'wheel'; index: number; from: number; delta: number; last: number; hand?: 'hour' | 'minute' } = null;
+let drag: null | { kind: 'orbit' | 'none' | 'ring' | 'hand' | 'wheel'; index: number; from: number; delta: number; last: number; hand?: 'hour' | 'minute' } = null;
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const dampAngle = (a: number, b: number, k: number, dt: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * (1 - Math.exp(-k * dt));
 
@@ -81,8 +85,8 @@ function hud() { $('item').hidden = !(s.hasWinder && !s.wound); $('hint').textCo
 function solved() {
   sfx.solve(); hud(); save();
   const st = s.stage;
-  if (st === 1) { say('나무가 제 모습을 찾았다. 아래쪽 서랍이 열렸다.'); setTimeout(() => sfx.slide(), 500); look(Math.PI / 2, .62); }
-  if (st === 2) { say('시계가 다시 간다. 상자 왼쪽에서 덮개가 열렸다.'); setTimeout(() => { sfx.slide(); if (s.stage === 2) look(-Math.PI / 2, .15); }, 1100); }
+  if (st === 1) { say('나무가 제 모습을 찾았다. 아래쪽 서랍이 열렸다.'); setTimeout(() => sfx.slide(), 500); closeUp('right', .62); }
+  if (st === 2) { say('시계가 다시 간다. 상자 왼쪽에서 덮개가 열렸다.'); setTimeout(() => { sfx.slide(); if (s.stage === 2) closeUp('left'); }, 1100); }
   if (st === 3) { say('뚜껑이 열리고 황동 조각들이 떠오른다.', 6000); setTimeout(() => { sfx.slide(); dark = false; if (s.stage === 3) look(.3, .42, farDist()); }, 900); }
   if (st === 4) { say('조각이 하나의 열쇠가 되었다.', 6000); look(KEY_YAW, KEY_PITCH, goal.dist); }
 }
@@ -106,7 +110,7 @@ const plane = new THREE.Plane(), pt = new THREE.Vector3(), nrm = new THREE.Vecto
 function angleOn(o: THREE.Object3D) {
   o.getWorldDirection(nrm); plane.setFromNormalAndCoplanarPoint(nrm, o.getWorldPosition(pt));
   if (!ray.ray.intersectPlane(plane, pt)) return null;
-  o.worldToLocal(pt); return { a: Math.atan2(pt.x, pt.y), r: Math.hypot(pt.x, pt.y) };
+  o.worldToLocal(pt); return { a: Math.atan2(pt.x, pt.y), r: Math.hypot(pt.x, pt.y), x: pt.x, y: pt.y };
 }
 const near = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const hourAngle = () => (s.hour * 30 + s.minute / 2) * RAD, minuteAngle = () => s.minute * 6 * RAD;
@@ -119,17 +123,22 @@ view.addEventListener('pointerdown', e => {
   view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size > 1) { release(false); moved = 99; const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); return; }
   moved = 0; aim(e);
-  const p = pick();
-  drag = { kind: 'orbit', index: 0, from: 0, delta: 0, last: 0 };
-  if (p?.kind === 'ring' && s.stage === 0) { const a = angleOn(w.ringBase); if (a) drag = { ...drag, kind: 'ring', index: p.index, from: a.a }; }
-  else if (p?.kind === 'clock' && s.stage === 1 && s.wound) {
+  drag = { kind: focus ? 'none' : 'orbit', index: 0, from: 0, delta: 0, last: 0 };
+  // 손가락이 조금 벗어나도 가장 가까운 부품을 잡는다
+  if (focus === 'right' && s.stage === 0) {
+    const a = angleOn(w.ringBase);
+    if (a && a.r < .8) drag = { ...drag, kind: 'ring', index: a.r < RING_R[1] ? 0 : a.r < RING_R[2] ? 1 : 2, from: a.a };
+  } else if (focus === 'back' && s.stage === 1 && s.wound) {
     const a = angleOn(w.clock.g);
-    if (a) {
+    if (a && a.r < .8) {
       const dh = Math.abs(near(a.a, hourAngle())), dm = Math.abs(near(a.a, minuteAngle()));
       const hand = Math.abs(dh - dm) < .26 ? (a.r > .3 ? 'minute' : 'hour') : dh < dm ? 'hour' : 'minute';
       drag = { ...drag, kind: 'hand', from: a.a, hand };
     }
-  } else if (p?.kind === 'wheel' && s.stage === 2) drag = { ...drag, kind: 'wheel', index: p.index };
+  } else if (focus === 'left' && s.stage === 2) {
+    const a = angleOn(w.bay);
+    if (a && Math.abs(a.y) < .5 && Math.abs(a.x) < .95) drag = { ...drag, kind: 'wheel', index: THREE.MathUtils.clamp(Math.round(a.x / .35 + 1.5), 0, 3) };
+  }
 });
 view.addEventListener('pointermove', e => {
   const q = pointers.get(e.pointerId); if (!q) return;
@@ -138,12 +147,11 @@ view.addEventListener('pointermove', e => {
     const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
     if (pinch > 0 && d > 0) zoom(pinch / d); pinch = d; return;
   }
-  if (!drag) return;
+  if (!drag || drag.kind === 'none') return;
   if (drag.kind === 'orbit') {
     if (moved < 6) return;
     const k = 4.2 / Math.min(innerWidth, innerHeight * .9);
-    goal.yaw -= dx * k * (away ? .15 : 1); goal.pitch = THREE.MathUtils.clamp(goal.pitch + dy * k * .8 * (away ? .15 : 1), away ? -.2 : .04, away ? .3 : 1.35);
-    if (away) goal.yaw = THREE.MathUtils.clamp(goal.yaw, -.25, .25);
+    goal.yaw -= dx * k; goal.pitch = THREE.MathUtils.clamp(goal.pitch + dy * k * .8, .04, 1.35);
     return;
   }
   aim(e);
@@ -157,7 +165,7 @@ view.addEventListener('pointermove', e => {
 });
 function release(apply: boolean) {
   const d = drag; drag = null;
-  if (!d || !apply || d.kind === 'orbit') return;
+  if (!d || !apply || d.kind === 'orbit' || d.kind === 'none') return;
   if (d.kind === 'wheel') { const n = moved < 8 ? 1 : d.last; if (moved < 8) sfx.tick(); s.wheels[d.index] = mod(s.wheels[d.index] + n, 8); }
   if (d.kind === 'ring') turnRing(s, d.index, d.last);
   if (d.kind === 'hand') { if (d.hand === 'hour') s.hour = mod(s.hour + d.last, 12); else s.minute = mod(s.minute + d.last * 5, 60); }
@@ -166,41 +174,46 @@ function release(apply: boolean) {
 const up = (e: PointerEvent) => {
   if (!pointers.delete(e.pointerId)) return;
   if (pointers.size) return;
-  const orbit = drag?.kind === 'orbit';
+  const idle = drag?.kind === 'orbit' || drag?.kind === 'none';
   release(e.type === 'pointerup');
-  if (orbit && moved < 8 && e.type === 'pointerup') { aim(e); const p = pick(); if (p) tap(p.kind); }
+  if (idle && moved < 8 && e.type === 'pointerup') { aim(e); const p = pick(); if (p) tap(p.kind); }
 };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
-const zoom = (f: number) => { if (!away) goal.dist = THREE.MathUtils.clamp(goal.dist * f, 3.1, farDist()); };
+const zoom = (f: number) => { if (focus !== 'wall') goal.dist = THREE.MathUtils.clamp(goal.dist * f, 3.1, focus ? nearDist() : farDist()); };
 view.addEventListener('wheel', e => { e.preventDefault(); if (playing && ending < 0) zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 addEventListener('keydown', e => {
   if (!playing || ending >= 0 || (e.target as HTMLElement).tagName === 'BUTTON' && e.key === 'Enter') return;
   const k = e.key;
+  if (focus) { if (k === 'Escape') stepBack(); return; }
   if (k === 'ArrowLeft') goal.yaw -= .2; else if (k === 'ArrowRight') goal.yaw += .2;
   else if (k === 'ArrowUp') goal.pitch = Math.min(1.35, goal.pitch + .1); else if (k === 'ArrowDown') goal.pitch = Math.max(.04, goal.pitch - .1);
-  else if (k === 'Escape' && away) look(0, .2);
 });
 
 function tap(kind: string) {
   if (kind === 'winder') { s.hasWinder = true; sfx.pick(); say('태엽 열쇠를 집었다. 꽂을 곳이 있을 것이다.'); hud(); save(); return; }
   if (kind === 'clock') {
-    if (s.stage === 1 && s.hasWinder && !s.wound) { s.wound = true; sfx.wind(); say('태엽이 감겼다. 이제 바늘을 끌어 돌릴 수 있다.'); look(Math.PI, .08); hud(); save(); }
-    else { if (s.stage <= 1 && !s.wound) say('바늘이 꿈쩍도 하지 않는다. 아래쪽에 작은 구멍이 있다.'); look(Math.PI, .08); }
+    if (s.stage === 1 && s.hasWinder && !s.wound) { s.wound = true; sfx.wind(); say('태엽이 감겼다. 이제 바늘을 끌어 돌릴 수 있다.'); closeUp('back'); hud(); save(); }
+    else { if (s.stage <= 1 && !s.wound) say('바늘이 꿈쩍도 하지 않는다. 아래쪽에 작은 구멍이 있다.'); if (s.stage < 3) closeUp('back'); }
     return;
   }
   if (kind === 'lamp') {
     dark = !dark; sfx.lamp();
     say(!dark ? '불을 다시 켰다.' : s.stage < 3 ? '램프를 끄자 촛불도 함께 꺼졌다. 어둠 속에서 무언가 빛난다.' : '방이 어두워졌다.'); return;
   }
-  if (kind === 'wallclock') { away = true; $('back').hidden = false; goal.target.set(-2.9, 2.5, -7.9); goal.yaw = cam.yaw = near(cam.yaw, 0); goal.yaw = 0; goal.pitch = 0; goal.dist = Math.max(4, Math.min(6, fit(1.4, 1.4))); say('벽시계는 멈춰 있다.'); return; }
+  if (kind === 'wallclock') { focus = 'wall'; $('back').hidden = false; goal.target.set(-2.9, 2.5, -7.9); goal.yaw = cam.yaw = near(cam.yaw, 0); goal.yaw = 0; goal.pitch = 0; goal.dist = Math.max(4, Math.min(6, fit(1.4, 1.4))); say('벽시계는 멈춰 있다.'); return; }
   if (kind === 'key') { finish(); return; }
   if (kind === 'door') { say('잠겨 있다. 열쇠가 필요하다.'); return; }
   if (kind === 'candle') { say('촛불이 조용히 흔들린다.'); return; }
   if (kind === 'books') { say('오래된 백과사전이다. 상자 이야기는 없다.'); return; }
-  if (s.stage >= 3) return;
-  if (kind === 'bay' || kind === 'wheel') { if (s.stage < 2) say('덮개가 단단히 닫혀 있다.'); look(-Math.PI / 2, .1); return; }
-  if (kind === 'ring') { look(Math.PI / 2, .1); return; }
-  if (kind in FACE_YAW) look(FACE_YAW[kind], .1);
+  if (s.stage >= 3) return; // 조각 퍼즐은 둘러보기로 푼다
+  if (kind === 'bay' || kind === 'wheel') { if (s.stage < 2) say('덮개가 단단히 닫혀 있다.'); closeUp('left'); return; }
+  // 테두리·뚜껑·틈을 눌러도 지금 마주 보는 면으로 다가간다
+  const facing = () => Object.keys(FACE_YAW).reduce((a, b) => (Math.abs(near(cam.yaw, FACE_YAW[a])) <= Math.abs(near(cam.yaw, FACE_YAW[b])) ? a : b));
+  if (kind === 'box' && focus) return;
+  const f = kind === 'ring' ? 'right' : kind === 'box' ? facing() : kind;
+  if (!(f in FACE_YAW) || f === focus) return;
+  closeUp(f as 'front');
+  if (f === 'right' && s.stage === 0) say('고리를 끌어서 돌려 보자. 가까이 보는 동안 시점은 움직이지 않는다.');
 }
 
 // ── 결말 ───────────────────────────────────────────────
@@ -248,7 +261,7 @@ function update(dt: number, now: number) {
   const ck = ending >= 0 ? 1.7 : 6;
   cam.target.lerp(goal.target, 1 - Math.exp(-(ending >= 0 ? 1.7 : 4) * dt));
   cam.yaw = damp(cam.yaw, goal.yaw, ck, dt); cam.pitch = damp(cam.pitch, goal.pitch, ck, dt); cam.dist = damp(cam.dist, goal.dist, ck, dt);
-  if (!away && ending < 0) goal.target.copy(homeTarget());
+  if (focus !== 'wall' && ending < 0) goal.target.copy(homeTarget());
   camera.position.copy(cam.target).addScaledVector(dirOf(cam.yaw, cam.pitch), cam.dist); camera.lookAt(cam.target);
 
   // 고리
@@ -320,9 +333,9 @@ function begin(state: State) {
   s = state; playing = true; startAudio(); hud();
   $('intro').hidden = true; $('hud').hidden = false;
   look(s.stage >= 3 ? .3 : .45, s.stage >= 3 ? .42 : .28, farDist());
-  say(s.stage ? '다시 상자 앞에 앉았다.' : '문이 잠겼다. 책상 위에는 상자 하나뿐이다. 끌어서 둘러보자.', 6000);
+  say(s.stage ? '다시 상자 앞에 앉았다.' : '문이 잠겼다. 책상 위에는 상자 하나뿐이다. 끌어서 둘러보고, 눌러서 다가가자.', 6000);
 }
-$('back').onclick = () => look(0, .2);
+$('back').onclick = stepBack;
 $('hint').onclick = () => {
   const list = HINTS[s.stage]; if (!list.length) return;
   if (s.hintLevel < list.length) { s.hintLevel++; s.hints++; save(); }
@@ -335,4 +348,4 @@ $('loading').hidden = true; $('start').hidden = false; $('start').textContent = 
 $('start').onclick = () => begin(saved ?? newState());
 $('fresh').hidden = !saved; $('fresh').onclick = () => { store.clear(); begin(newState()); };
 
-if (import.meta.env.DEV) Object.assign(window, { __game: { get s() { return s; }, cam, goal, w, camera, THREE, begin, look, setDark: (v: boolean) => { dark = v; }, get quality() { return quality; } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { get s() { return s; }, cam, goal, w, camera, get focus() { return focus; }, THREE, begin, look, setDark: (v: boolean) => { dark = v; }, get quality() { return quality; } } });
