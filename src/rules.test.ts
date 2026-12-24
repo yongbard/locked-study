@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PIPES, ROOMS, nextMove, solve } from './rules';
+import { ROOMS, nextMove, solve } from './rules';
 const all = Object.values(ROOMS).flat();
 test('방마다 퍼즐 넷, 모두 12개', () => expect(all.map(r => r.id)).toHaveLength(12));
 test.each(all.map(r => [r.id, r] as const))('%s: 처음엔 안 풀려 있고, 힌트의 다음 수만 따라가면 풀린다', (_id, r) => {
@@ -16,4 +16,4 @@ test('레버와 거울과 천칭은 답이 하나뿐이다', () => {
     expect(c, id).toBe(want);
   }
 });
-test('물길은 다 맞추면 이어진다', () => expect(all.find(r => r.id === 'pipes')!.ok(PIPES.map(() => 0))).toBe(true));
+test('물길은 다 맞추면 이어진다', () => expect(all.find(r => r.id === 'pipes')!.ok(Array(16).fill(0))).toBe(true));

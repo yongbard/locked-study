@@ -21,7 +21,7 @@ for (const [name, W, H, stage, v, dark, extra] of shots) {
   await p.setViewport({ width: W, height: H, deviceScaleFactor: W < 500 ? 2 : 1 });
   if (first) { // 페이지는 한 번만 열고 상태만 바꾼다
     first = false;
-    await p.goto('http://localhost:5173/?q=0', { waitUntil: 'load' });
+    await p.goto('http://localhost:5173/?room=1&q=0', { waitUntil: 'load' });
     await p.waitForSelector('#start:not([hidden])', { timeout: 40000 });
   }
   await p.evaluate((stage, v, dark, extra) => {

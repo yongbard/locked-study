@@ -6,7 +6,7 @@ const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chro
 const p = await b.newPage(), errs = [];
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
 await p.setViewport({ width: W, height: H });
-await p.goto('http://localhost:5173/?q=1'); await p.waitForSelector('#start:not([hidden])', { timeout: 40000 });
+await p.goto('http://localhost:5173/?room=1&q=1'); await p.waitForSelector('#start:not([hidden])', { timeout: 40000 });
 await p.screenshot({ path: `${out}/intro_${W}.png` });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const st = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__game.s)));

@@ -4,13 +4,23 @@
 없음 (취미)
 
 ## 목적
-폰과 PC 브라우저에서 도는 고화질 3D 퍼즐 방 탈출. 잠긴 서재 네 곳에서 퍼즐 상자를 풀어 문 열쇠를 얻는다.
+폰과 PC 브라우저에서 도는 고화질 3D 퍼즐 방 탈출. 난이도마다 성격이 다른 큰 맵 다섯 개(각 30분 안팎을 목표)와 짧은 방 네 개.
 
 ## 현재 상태
-방 4개, 퍼즐 16개 (2026-12-24). 방마다 탈출 장면, 힌트, 이어서 하기. 첫 화면에서 아무 방이나 고를 수 있다.
+큰 맵 5개(퍼즐 58개)와 짧은 방 4개(퍼즐 16개) (2026-12-24). 힌트, 이어서 하기, 가장 빠른 시간 기록.
 - 배포: https://yongbard.github.io/locked-study/ (레포 yongbard/locked-study, main push → Actions 가 시험·빌드·배포)
-- 남음: 실제 폰에서 프레임과 손가락 조작 확인
+- 남음: 실제 폰에서 프레임과 손가락 조작 확인, 사람이 풀 때 걸리는 시간 확인(30분은 어림)
 
+큰 맵 (문제는 새로 시작할 때마다 달라진다)
+| 난이도 | 맵 | 퍼즐 | 성격 |
+|---|---|---|---|
+| 입문 | 인형사의 작업실 | 13 | 회전판 위 상자 세 개. 한 상자의 네 면을 풀면 장난감이 문의 무늬를 알려 준다 |
+| 쉬움 | 유리 온실 | 12 | 가운데 서서 둘러본다. 풀면 화단이 피고, 네 화단의 팻말이 문의 답이다 |
+| 보통 | 산꼭대기 천문대 | 11 | 불을 꺼야 보이는 무늬와 별자리. 렌즈 셋을 모아 망원경을 살린다 |
+| 어려움 | 가라앉은 잠수정 | 11 | 비상등과 손전등. 전력부터 살리고 두 방을 오가며 신호 넷을 켠다 |
+| 최고 어려움 | 가문의 저택 | 11 | 방 다섯 개. 한 방의 물건과 단서를 다른 방에서 쓴다 |
+
+짧은 방
 조작: 둘러보기에서 끌면 카메라만 돈다. 상자의 면을 누르면 다가가며 카메라가 고정되고, 끌면 장치만 움직인다. 물러나기 버튼(Esc)으로 돌아온다.
 
 2 ~ 4번째 방은 네 면을 아무 순서로나 푼다. 힌트를 세 번 누르면 그때부터 다음 한 수를 알려 준다. 다시 놓기는 그 면만 처음으로 되돌린다.
@@ -25,7 +35,7 @@
 4. 뚜껑 위 조각: 오른쪽 면과 뒷면 사이에서 살짝 내려다보면 열쇠 모양이 된다. 열쇠를 누르면 탈출.
 
 ## 데이터
-Poly Haven (https://polyhaven.com, CC0): 나무·가죽·바닥 재질 5개, 램프·촛대·책 모델 3개, 조명 fireplace. 원본은 data/raw (git 에 안 넣음).
+Poly Haven (https://polyhaven.com, CC0): 나무·가죽·바닥 재질 5개, 램프·촛대·책 모델 3개, 조명 fireplace. 큰 맵용으로 재질 5개(자갈·회벽·대리석·금속판 2), 모델 12개(화분·풀·흉상·석상·말·샹들리에 등), 조명 2개(symmetrical_garden_02, boiler_room)를 더 받음. 원본은 data/raw (git 에 안 넣음).
 
 ## 모델(출처)
 상자, 방, 시계, 톱니는 코드로 만든 모형. 글꼴은 고운바탕(SIL OFL, @fontsource/gowun-batang).
@@ -37,15 +47,21 @@ puzzle_box_261224/
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
 ├── src/                          Vite 루트
 │   ├── index.html, style.css     화면
-│   ├── main.ts                   카메라, 입력, 움직임, 결말, 화질 자동 조절
-│   ├── world.ts                  방·상자·소품 모형과 빛
+│   ├── start.ts                  주소를 보고 큰 맵(big.ts)이나 짧은 방(main.ts)을 연다
+│   ├── big.ts                    큰 맵 진행: 둘러보기, 다가가기, 구역 옮기기, 물건, 결말
+│   ├── stage.ts                  큰 맵 다섯 장소의 모형과 빛
+│   ├── maps.ts, maps.test.ts     큰 맵의 내용(장치 자리, 잠긴 순서, 단서)과 저장, 끝까지 풀리는지 시험
+│   ├── gen.ts, gen.test.ts       난이도와 씨앗으로 문제 만들기와 시험
+│   ├── main.ts                   짧은 방 진행
+│   ├── world.ts                  짧은 방의 방·상자·소품 모형과 빛
+│   ├── view.ts, kit.ts, menu.ts  같이 쓰는 렌더러·화질 조절 / 재질·불러오기 / 맵 고르기
 │   ├── textures.ts               캔버스로 그리는 새김·기호·시계판
 │   ├── core.ts, core.test.ts     첫째 방 퍼즐 규칙·힌트·저장과 시험
-│   ├── rules.ts, rules.test.ts   2 ~ 4번째 방 퍼즐 12개 규칙·힌트·자동 풀이와 시험
-│   ├── panels.ts                 2 ~ 4번째 방 퍼즐 12개 모형
+│   ├── rules.ts, rules.test.ts   퍼즐 규칙·힌트·자동 풀이와 시험
+│   ├── panels.ts                 퍼즐 모형 18종
 │   ├── sound.ts                  합성 소리
 │   ├── public/assets/            배포되는 에셋 (npm run assets 가 씀)
-│   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play·play2(첫째 방·나머지 방 끝까지 자동 플레이), shot2(나머지 방 캡처)
+│   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play·play2(첫째 방·나머지 방 끝까지 자동 플레이), shot2(나머지 방 캡처), play3·shot3(큰 맵 끝까지 자동 플레이·캡처)
 ├── data/                         원본 에셋, 캡처 (git 에 안 넣음)
 └── conversations/                대화 기록 (git 에 안 넣음)
 ```
@@ -53,7 +69,8 @@ puzzle_box_261224/
 ## 실행
 게임: npm run dev (http://localhost:5173), 시험: npm test, 형 검사: npm run typecheck, 빌드: npm run build
 화면 확인(개발 서버를 켠 뒤): node src/tools/play.mjs 390 844, node src/tools/play2.mjs {방 2 ~ 4} 390 844, node src/tools/shot.mjs data/shots
-방 고르기: 주소 뒤에 ?room=1 ~ 4. 화질 고정: 주소 뒤에 ?q=0 (높음), 1, 2 (낮음). 없으면 느릴 때 스스로 내려간다.
+큰 맵 확인: node src/tools/play3.mjs {맵 1 ~ 5} 390 844, node src/tools/shot3.mjs {맵} 960 600 (끝에 near 를 붙이면 장치마다 가까이)
+맵 고르기: 주소 뒤에 ?map=1 ~ 5 (큰 맵), ?room=1 ~ 4 (짧은 방). 화질 고정: 주소 뒤에 ?q=0 (높음), 1, 2 (낮음). 없으면 느릴 때 스스로 내려간다.
 
 ## 경로
 로컬: C:\Users\USER\Desktop\yongbeom\puzzle_box_261224 (서버 없음)

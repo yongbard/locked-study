@@ -89,6 +89,13 @@ export function glyph(c: CanvasRenderingContext2D, i: number, s: number) {
   c.restore();
 }
 
+/** 번호마다 다른 별자리. (0, 0) 가운데에 크기 s 로 그린다 */
+export function constellation(c: CanvasRenderingContext2D, id: number, s: number) {
+  const r = rng(id * 7919 + 13); for (let i = 0; i < 5; i++) r(); const n = 5 + Math.floor(r() * 3), pts: number[][] = [];
+  for (let k = 0; pts.length < n && k < 300; k++) { const q = [(r() - .5) * s * .86, (r() - .5) * s * .86]; if (pts.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) > s * .2)) pts.push(q); }
+  c.save(); c.globalAlpha = .6; c.lineWidth = s * .012; c.beginPath(); pts.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](q[0], q[1])); if (r() > .5) c.lineTo(pts[1][0], pts[1][1]); c.stroke(); c.globalAlpha = 1; pts.forEach((q, i) => { c.beginPath(); c.arc(q[0], q[1], s * (i % 3 ? .022 : .036), 0, 7); c.fill(); }); c.restore();
+}
+
 /** 기호 원통. 캔버스 X 가 원통 둘레, 기호의 위쪽이 +X 를 본다 */
 export const wheelBand: Draw = (c, w, h) => {
   for (let i = 0; i <= 8; i++) {

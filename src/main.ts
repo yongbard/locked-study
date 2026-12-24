@@ -1,15 +1,13 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import '@fontsource/gowun-batang/400.css';
 import '@fontsource/gowun-batang/700.css';
 import './style.css';
 import { HINTS, advance, check, mod, newState, ringsMovedBy, store, turnRing, type State } from './core';
-import { ROOMS, SAYINGS, nextMove } from './rules';
+import { ROOMS, nextMove } from './rules';
+import { menu } from './menu';
 import { muted, setMuted, sfx, startAudio } from './sound';
 import { FONT } from './textures';
+import { makeView } from './view';
 import { CY, DOOR, KEYHOLE, KEY_AT, KEY_PITCH, KEY_YAW, RING_R, buildWorld, dirOf } from './world';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,27 +20,7 @@ const go = (n: number) => { params.set('room', String(n)); location.search = par
 let s: State = newState(ROOM);
 let playing = false, ending = -1;
 
-// ── 렌더러 ─────────────────────────────────────────────
-const renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('view'), antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#050403');
-const camera = new THREE.PerspectiveCamera(35, 1, .1, 40);
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .2, .55, 1); composer.addPass(bloom);
-composer.addPass(new OutputPass());
-
-// 화질: 0 전부 / 1 해상도 낮춤 / 2 더 낮추고 번짐도 끔. 느리면 스스로 내려간다
-let quality = params.has('q') ? THREE.MathUtils.clamp(Number(params.get('q')) | 0, 0, 2) : 0;
-const autoQuality = !params.has('q');
-function resize() {
-  const w = innerWidth, h = innerHeight, ratio = Math.min(devicePixelRatio, [2, 1.3, 1][quality]);
-  bloom.enabled = quality < 2;
-  renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
-  composer.setPixelRatio(ratio); composer.setSize(w, h);
-  camera.aspect = w / h; camera.fov = camera.aspect < .8 ? 56 : 35; camera.updateProjectionMatrix();
-}
+const { renderer, scene, camera, composer, resize, pace, quality } = makeView($<HTMLCanvasElement>('view'), params);
 addEventListener('resize', () => { resize(); goal.dist = Math.min(goal.dist, farDist()); });
 
 // ── 카메라 ─────────────────────────────────────────────
@@ -71,7 +49,7 @@ const stepBack = () => look(focus === 'wall' ? 0 : cam.yaw, .28, farDist());
 
 // ── 시작 준비 ──────────────────────────────────────────
 resize();
-const text = '흩어진 나무를 다시 세워라문은 상자가 열어 준다이 방의 시간이 멈춘 그 순간으로빛이 사라져야 보이는 것이 있다0123456789' + (ROOMS[ROOM] ?? []).map(r => r.plate).join('') + SAYINGS.join('');
+const text = '흩어진 나무를 다시 세워라문은 상자가 열어 준다이 방의 시간이 멈춘 그 순간으로빛이 사라져야 보이는 것이 있다0123456789' + (ROOMS[ROOM] ?? []).map(r => r.plate + (r.d.text ?? []).join('')).join('');
 await document.fonts.load(`700 40px ${FONT}`, text).catch(() => { /* 기본 글꼴로 새긴다 */ });
 const w = await buildWorld(scene, renderer, ROOM, f => { $('bar').style.width = `${f * 100}%`; }).catch(e => { $('loadmsg').textContent = '불러오지 못했어요. 새로고침해 주세요.'; throw e; });
 
@@ -229,7 +207,7 @@ function tap(kind: string) {
   }
   if (kind === 'lamp') {
     dark = !dark; sfx.lamp();
-    say(!dark ? '불을 다시 켰다.' : ROOM === 1 && s.stage < 3 ? '램프를 끄자 촛불도 함께 꺼졌다. 어둠 속에서 무언가 빛난다.' : '방이 어두워졌다.'); return;
+    say(!dark ? '불을 다시 켰다.' : ROOM === 1 && s.stage < 3 ? '램프를 끄자 촛불도 함께 꺼졌다. 어둠 속에서 무언가 빛난다. 다시 켜려면 아래 불 켜기를 누르자.' : '방이 어두워졌다.'); return;
   }
   if (kind === 'wallclock') { focus = 'wall'; $('back').hidden = false; document.body.classList.add('near'); goal.target.set(-2.9, 2.5, -7.9); goal.yaw = cam.yaw = near(cam.yaw, 0); goal.yaw = 0; goal.pitch = 0; goal.dist = Math.max(4, Math.min(6, fit(1.4, 1.4))); say('벽시계는 멈춰 있다.'); return; }
   if (kind === 'key') { finish(); return; }
@@ -341,26 +319,22 @@ function update(dt: number, now: number) {
 
   // 빛
   darkness = damp(darkness, dark ? 1 : 0, 5, dt);
-  const lit = 1 - darkness, fl = calm ? 1 : 1 + Math.sin(now * .011) * .05 + Math.sin(now * .027) * .04;
-  scene.environmentIntensity = .035 + .385 * lit;
-  w.spot.intensity = 420 * lit; w.lampLight.intensity = 6 * lit * fl; w.candleLight.intensity = 5 * lit * (2 - fl);
-  w.moon.intensity = .9 - darkness * .45;
+  $('light').hidden = !dark; const lit = 1 - darkness, fl = calm ? 1 : 1 + Math.sin(now * .011) * .05 + Math.sin(now * .027) * .04;
+  scene.environmentIntensity = .085 + .335 * lit;
+  w.spot.intensity = 420 * lit; w.lampLight.intensity = 6 * lit * fl + .9 * darkness; // 꺼도 심지에 불씨가 남아 램프가 보인다
+  w.candleLight.intensity = 5 * lit * (2 - fl);
+  w.moon.intensity = .9 - darkness * .25;
   for (const f of w.flames) f.visible = lit > .3;
   for (const g of w.glow) (g.material as THREE.MeshBasicMaterial).opacity = Math.max(0, darkness - .3) / .7;
   if (!calm) { w.dust.rotation.y = now * .00002; w.dust.position.y = Math.sin(now * .0002) * .2; }
 }
 
-// 두 프레임 사이가 계속 24ms 를 넘으면 화질을 한 단계 내린다
-let slow = 0, frames = 0;
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const raw = now - last; last = now;
   update(THREE.MathUtils.clamp(raw / 1000, 0, .05), now); // 첫 프레임은 raw 가 음수일 수 있다
   composer.render();
-  if (autoQuality && !document.hidden && raw < 500 && quality < 2) {
-    frames++; if (raw > 24) slow++;
-    if (frames >= 90) { if (slow > 55) { quality++; resize(); } frames = slow = 0; }
-  }
+  pace(raw);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 addEventListener('pagehide', save);
@@ -374,6 +348,7 @@ function begin(state: State) {
   say(s.stage ? '다시 상자 앞에 앉았다.' : '문이 잠겼다. 책상 위에는 상자 하나뿐이다. 끌어서 둘러보고, 눌러서 다가가자.', 6000);
 }
 $('back').onclick = stepBack;
+$('light').onclick = () => tap('lamp');
 $('hint').onclick = () => {
   if (ROOM > 1 && s.stage === 0) {
     const f = faceNow(); if (f < 0) { say(`남은 면은 ${FACE_NAME.filter((_, i) => !s.solved[i]).join(', ')}입니다. 면을 눌러 다가간 뒤 힌트를 누르세요.`, 6000); return; }
@@ -389,10 +364,10 @@ $('sound').onclick = () => { setMuted(!muted); $('sound').textContent = muted ? 
 $('again').onclick = () => go(ROOM < 4 ? ROOM + 1 : 1);
 $('redo').onclick = () => { const f = faceNow(); if (f < 0) return; s.p[f] = w.panels[f].rule.start; sfx.slide(); hud(); save(); };
 $('lead').innerHTML = ['문은 잠겼고, 책상 위에는 상자 하나.<br>열쇠는 그 안에 있다.', '문을 열자 또 같은 서재였다.<br>이번 상자는 달빛을 품고 있다.', '세 번째 서재. 상자 안에서<br>별들이 속삭인다.', '마지막 서재에는 물소리가 난다.<br>이 문만 열면 밖이다.'][ROOM - 1];
-{ const done = store.done(); ['나무의 상자', '달의 상자', '별의 상자', '물의 상자'].forEach((t, i) => { const b = document.createElement('button'), m = document.createElement('small'); b.textContent = `${i + 1}. ${t}`; m.textContent = done.includes(i + 1) ? '탈출함' : ''; b.append(m); if (i + 1 === ROOM) b.setAttribute('aria-current', 'true'); b.onclick = () => { if (i + 1 !== ROOM) go(i + 1); }; $('rooms').append(b); }); }
+menu(params);
 const saved = store.get(ROOM);
 $('loading').hidden = true; $('start').hidden = false; $('start').textContent = saved ? '이어서 하기' : '상자 열기';
 $('start').onclick = () => begin(saved ?? newState(ROOM));
 $('fresh').hidden = !saved; $('fresh').onclick = () => { store.clear(ROOM); begin(newState(ROOM)); };
 
-if (import.meta.env.DEV) Object.assign(window, { __game: { draw: () => composer.render(), get s() { return s; }, cam, goal, w, camera, get focus() { return focus; }, THREE, begin, look, closeUp, setDark: (v: boolean) => { dark = v; }, get quality() { return quality; } } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { draw: () => composer.render(), get s() { return s; }, cam, goal, w, camera, get focus() { return focus; }, THREE, begin, look, closeUp, setDark: (v: boolean) => { dark = v; }, get quality() { return quality(); } } });

@@ -9,14 +9,21 @@ button:focus-visible { outline: 2px solid #ffd48a; outline-offset: 3px; }
 button.main { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-weight: 700; font-size: 18px; min-height: 54px; padding: 0 38px; }
 #hud { position: fixed; inset: 0; pointer-events: none; padding: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
 #hud button { pointer-events: auto; }
+#fade { position: fixed; inset: 0; background: #050302; opacity: 0; pointer-events: none; transition: opacity .3s; }
+#fade.on { opacity: 1; }
 #hud nav { position: absolute; right: 16px; left: 16px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; }
 #item { position: absolute; left: 16px; padding: 10px 16px; border-left: 3px solid #e0a950; background: rgba(20, 12, 7, .72); font-size: 15px; }
 #redo { position: absolute; left: 16px; }
-#rooms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(620px, 100%); }
-#rooms button { padding: 8px 6px; line-height: 1.45; font-size: 14px; }
-#rooms button[aria-current] { border-color: #f4cd86; background: rgba(224, 169, 80, .24); }
-#rooms small { display: block; font-size: 12px; min-height: 1.45em; }
-@media (max-width: 560px) { #rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#maps, #rooms { display: grid; gap: 8px; width: min(920px, 100%); }
+#maps { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#rooms { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-top: 8px; }
+#short { width: min(620px, 100%); font-size: 14px; color: #bfa680; }
+summary { min-height: 32px; cursor: pointer; }
+summary:focus-visible { outline: 2px solid #ffd48a; }
+#maps button, #rooms button { padding: 8px 6px; line-height: 1.45; font-size: 14px; }
+#maps button[aria-current], #rooms button[aria-current] { border-color: #f4cd86; background: rgba(224, 169, 80, .24); }
+#maps small, #rooms small { display: block; font-size: 12px; min-height: 1.45em; }
+@media (max-width: 700px) { #rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } #maps { grid-template-columns: 1fr; gap: 6px; } #maps button { display: flex; justify-content: space-between; align-items: center; padding: 4px 14px; } #maps small { min-height: 0; } }
 #hud #back { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-weight: 700; }
 #say { position: absolute; left: 50%; padding: 8px 18px; background: rgba(12, 7, 4, .66); border-radius: 4px; top: calc(max(16px, env(safe-area-inset-top)) + 56px); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100% - 32px)); text-align: center; font-size: 17px; line-height: 1.6; text-wrap: balance; text-shadow: 0 1px 3px #000, 0 0 14px #000; opacity: 0; transition: opacity .4s; }
 #say.on { opacity: 1; }
@@ -26,7 +33,8 @@ button.main { background: #d9a24c; color: #1c1007; border-color: #f4cd86; font-w
   .near #say { bottom: auto; top: 30%; left: 16px; transform: none; max-width: 19vw; text-align: left; font-size: 15px; padding: 10px 14px; }
   #hud #back { position: absolute; right: 0; bottom: 56px; }
 }
-main { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 16px; padding: 24px 24px max(40px, env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent 25%, rgba(8, 4, 2, .88) 78%); }
+main > :first-child { margin-top: auto; }
+main { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 24px max(40px, env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent 25%, rgba(8, 4, 2, .88) 78%); }
 h1 { font-size: clamp(44px, 11vw, 84px); font-weight: 700; line-height: 1.1; text-shadow: 0 2px 24px #000; }
 main p { font-size: 18px; line-height: 1.7; color: #e2cda6; }
 main small { font-size: 14px; color: #bfa680; }
@@ -35,7 +43,8 @@ main small { font-size: 14px; color: #bfa680; }
 #bar { height: 100%; width: 0; background: #e0a950; }
 main small { text-wrap: balance; }
 #end h1, #end p { color: #2c1808; text-shadow: none; }
-#end { justify-content: center; background: rgba(255, 236, 196, .82); animation: in 1.6s both; }
+#end > :last-child { margin-bottom: auto; }
+#end { background: rgba(255, 236, 196, .82); animation: in 1.6s both; }
 body.ending #hud { display: none; }
 @keyframes in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

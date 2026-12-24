@@ -3,9 +3,9 @@ import { mkdir, writeFile, access } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 const H = { 'User-Agent': 'asset-fetch/1.0' };
 const RAW = 'data/raw';
-const TEXTURES = ['rosewood_veneer1', 'wood_table_worn', 'dark_paneled_wood', 'herringbone_parquet', 'brown_leather'];
-const MODELS = ['vintage_oil_lamp', 'book_encyclopedia_set_01', 'brass_candleholders'];
-const HDRIS = ['fireplace'];
+const TEXTURES = ['rosewood_veneer1', 'wood_table_worn', 'dark_paneled_wood', 'herringbone_parquet', 'brown_leather', 'cobblestone_floor_04', 'blue_plaster_wall', 'marble_01', 'blue_metal_plate', 'green_metal_rust'];
+const MODELS = ['vintage_oil_lamp', 'book_encyclopedia_set_01', 'brass_candleholders', 'anthurium_botany_01', 'calathea_orbifolia_01', 'fern_02', 'potted_plant_02', 'marble_bust_01', 'horse_statue_01', 'Chandelier_01', 'caged_hanging_light', 'lifebuoy', 'carved_wooden_elephant', 'rubber_duck_toy', 'gothic_statue'];
+const HDRIS = ['fireplace', 'symmetrical_garden_02', 'boiler_room'];
 async function save(url, file) {
   if (await access(file).then(() => true, () => false)) return;
   const r = await fetch(url, { headers: H });
