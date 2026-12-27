@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { ANIMALS, BOXES, CARDS, DAYS, FARE, HOLES, JUMP, LINE_A, LINE_B, LOST, PHOTOS, SNACK, STICKY, STOPS, TAPE, THINGS, TODAY, at, bag, cost, has, here, load, nextJump, newPlay, open, papers, solved, state, thing } from './night';
+import { ANIMALS, BOXES, CARDS, DAYS, FARE, HOLES, JUMP, LINE_A, LINE_B, LOST, PHOTOS, SNACK, STICKY, STOPS, TAPE, THINGS, TODAY, at, bag, cost, has, here, load, nextJump, newPlay, open, papers, shelf, solved, state, thing } from './night';
+import { doorWave } from './sound';
 
 const ans = (id: string) => { const d = thing(id).device!; return d.k === 'wheels' ? d.ans.map((a, i) => d.faces[i][a]).join('') : d.k === 'keys' ? d.ans.map(a => d.labels[a]).join('') : ''; };
 const perms = <T,>(a: T[]): T[][] => (a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r])));
@@ -40,3 +41,15 @@ test('시계: 꼬리표가 말하는 시각', () => {
   expect(6 * 60 - 25 + 20).toBe(JUMP[1].ans * 5); expect(JUMP[2].ans * 5).toBe(720 - (8 * 60 + 20)); expect((thing('pclock').device as { ans: number }).ans * 5).toBe(6 * 60 - 25 + 10);
 });
 test('저장: 그대로 되살리고, 망가진 것은 버린다', () => { const s = newPlay(); s.done = ['order', 'ledger']; s.p.drawer = [1, 2, 3, 4]; s.p.locker = [1]; expect(load(JSON.stringify(s))).toEqual(s); expect(load(JSON.stringify({ ...s, p: { drawer: [1, 2, 3, 40] } }))).toBeNull(); expect(load(JSON.stringify({ ...s, done: ['없는 것'] }))).toBeNull(); expect(load('{"zone":0}')).toBeNull(); });
+
+test('서류 목록: 빠지는 서류가 없고, 아직 쓸 서류는 다 쓴 칸에 없다', () => {
+  const s = newPlay();
+  for (let k = 0; k < 200; k++) {
+    const l = shelf(s); expect([...l.now.flatMap(g => g.ids), ...l.used].sort()).toEqual([...papers(s)].sort());
+    for (const t of THINGS) if (!s.done.includes(t.id)) for (const c of t.clues ?? []) expect(l.used, `${t.id} 에 쓸 ${c}`).not.toContain(c);
+    const t = open(s).find(t => (t.clues ?? []).every(c => papers(s).includes(c) || s.done.includes(c))), j = nextJump(s); if (t) s.done.push(t.id); else if (j) s.seen.push(j.era); else break;
+  }
+  expect(s.done).toContain('pclock'); expect(shelf(s).now).toEqual([]);
+  expect(load(JSON.stringify({ ...s, read: undefined }))!.read).toEqual(papers(s));
+});
+test('문소리가 찢어지지 않는다', () => { const d = doorWave(44100), m = d.reduce((a, v) => Math.max(a, Math.abs(v)), 0); expect(m).toBeGreaterThan(.3); expect(m).toBeLessThan(1); });

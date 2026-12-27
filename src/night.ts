@@ -152,8 +152,8 @@ export const JUMP: { era: number; ans: number; needs: string[]; hints: string[];
 ];
 
 // ── 진행 ───────────────────────────────────────────────────────
-export interface Play { zone: number; era: number; done: string[]; seen: number[]; p: Record<string, number[]>; lv: Record<string, number>; hints: number; seconds: number }
-export const newPlay = (): Play => ({ zone: 0, era: 0, done: [], seen: [0], p: {}, lv: {}, hints: 0, seconds: 0 });
+export interface Play { zone: number; era: number; done: string[]; seen: number[]; p: Record<string, number[]>; lv: Record<string, number>; hints: number; seconds: number; read?: string[] } // read: 펴 본 서류
+export const newPlay = (): Play => ({ zone: 0, era: 0, done: [], seen: [0], p: {}, lv: {}, hints: 0, seconds: 0, read: [] });
 export const thing = (id: string) => THINGS.find(t => t.id === id)!;
 export const has = (s: Play, ids: string[] = []) => ids.every(id => s.done.includes(id));
 export const here = (s: Play, t: Thing) => t.zone === s.zone && (t.zone !== 1 || !t.eras || t.eras.includes(s.era));
@@ -167,6 +167,18 @@ export const state = (s: Play, t: Thing) => s.p[t.id] ?? START[t.device!.k](t.de
 export const solved = (d: Device, p: number[]) => (d.k === 'clock' ? p[0] === d.ans : p.length === d.ans.length && p.every((v, i) => v === d.ans[i]));
 /** 얻은 서류를 얻은 차례대로 */
 export const papers = (s: Play) => [...new Set(s.done.flatMap(id => thing(id).papers ?? []))];
+/** 서류를 찾은 때별로 묶는다. 그 서류로 푸는 것을 다 풀었으면 used 로 뺀다. 푸는 데 안 쓰는 서류는 미리 티 나지 않게 그 막이 끝난 뒤에 뺀다 */
+export function shelf(s: Play) {
+  const SHELF: [string, string][] = [['보관소', 'shutter'], ['대합실, 지금', 'pclock'], ['대합실, 1989년', 'return1'], ['대합실, 2001년', 'return2'], ['대합실, 2011년', 'return3']];
+  const now = SHELF.map(([title]) => ({ title, ids: [] as string[] })), used: string[] = [];
+  for (const id of papers(s)) {
+    const from = THINGS.find(t => t.papers?.includes(id))!, g = from.zone === 0 ? 0 : from.id === 'listen' ? 3 : 1 + from.eras![0], use = THINGS.filter(t => t.clues?.includes(id)), jump = JUMP.filter(j => j.clues.includes(id));
+    if (use.length + jump.length ? use.every(t => s.done.includes(t.id)) && jump.every(j => s.seen.includes(j.era)) : s.done.includes(SHELF[g][1])) used.push(id); else now[g].ids.push(id);
+  }
+  return { now: now.filter(g => g.ids.length), used };
+}
+/** 2011년 물건에 붙어 있던 쪽지 가운데 본 것 */
+export const stickies = (s: Play) => (s.done.includes('files') ? [] : STICKY.filter(([, , n]) => s.done.includes(`s${n}`)).map(([on, t, n]) => `${on}: 「${n}. ${t}」`));
 /** 지금 할 수 있는 일(구경거리 빼고). 다른 해에 있는 것도 센다 */
 export const open = (s: Play) => THINGS.filter(t => !t.quiet && !s.done.includes(t.id) && has(s, t.needs) && (t.zone === 0 || (t.zone === 1 ? has(s, ['shutter']) : has(s, ['name']))) && (!t.eras || t.eras.some(e => s.seen.includes(e))));
 export const nextJump = (s: Play) => JUMP.find(j => !s.seen.includes(j.era) && has(s, j.needs));
@@ -174,7 +186,8 @@ export const nextJump = (s: Play) => JUMP.find(j => !s.seen.includes(j.era) && h
 const KEY = 'locked-study-night';
 export function load(raw: string | null): Play | null {
   try {
-    const s = JSON.parse(raw ?? 'null') as Play; if (!s || !ZONE[s.zone] || !YEAR[s.era] || !Array.isArray(s.done) || !Array.isArray(s.seen) || !s.done.every(id => thing(id)) || ![s.hints, s.seconds].every(v => Number.isFinite(v) && v >= 0) || typeof s.lv !== 'object' || !s.lv) return null;
+    const s = JSON.parse(raw ?? 'null') as Play; if (!s || !ZONE[s.zone] || !YEAR[s.era] || !Array.isArray(s.done) || !Array.isArray(s.seen) || !s.done.every(id => thing(id)) || ![s.hints, s.seconds].every(v => Number.isFinite(v) && v >= 0) || typeof s.lv !== 'object' || !s.lv || (s.read && !Array.isArray(s.read))) return null;
+    s.read ??= papers(s); // 이 칸이 생기기 전의 저장
     for (const [id, p] of Object.entries(s.p)) { const d = thing(id)?.device; if (!d || !Array.isArray(p) || !p.every(v => Number.isInteger(v) && v >= 0 && v < 144)) return null; if (d.k === 'wheels' && (p.length !== d.ans.length || p.some((v, i) => v >= d.faces[i].length))) return null; if (d.k === 'order' && [...p].sort().join() !== d.ans.map((_, i) => i).join()) return null; }
     return s;
   } catch { return null; }

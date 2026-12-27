@@ -9,11 +9,12 @@
 ## 현재 상태
 최종 테마 1개(자물쇠·장치 16개, 시간 옮기기 3번), 큰 맵 5개(퍼즐 58개), 짧은 방 4개(퍼즐 16개) (2026-12-24). 힌트, 이어서 하기, 가장 빠른 시간 기록.
 - 배포: https://yongbard.github.io/locked-study/ (레포 yongbard/locked-study, main push → Actions 가 시험·빌드·배포)
+- 최종 테마만 따로: https://yongbard.github.io/dawn-station/ (레포 yongbard/dawn-station 에는 배포 설정만 있고, 코드는 locked-study 의 main 을 받아 VITE_SOLO=1 로 빌드. locked-study 에 push 한 뒤 gh workflow run pages -R yongbard/dawn-station 을 돌려야 바뀐다)
 - 남음: 실제 폰에서 프레임과 손가락 조작 확인, 사람이 풀 때 걸리는 시간 확인(30분과 75분은 어림)
 
 최종 테마 「새벽역 유실물 보관소」 (문제는 늘 같다. 답은 src/night.ts)
 - 줄거리: 문을 닫는 역의 마지막 밤 근무자가 주인 없는 물건 셋(노란 우산, 카세트테이프, 카메라)을 돌려준다. 대합실의 큰 시계를 맞추면 같은 대합실이 1989, 2001, 2011년으로 바뀌고, 한 해에서 한 일이 다른 해에 남는다. 주인이 누구인지는 끝에 밝혀진다.
-- 진행: 뒤져서 서류를 모으고(서류 단추로 언제든 다시 봄), 읽고 추리해서 자물쇠를 연다. 75분이 지나도 끝나지 않는다. 힌트는 세 단계.
+- 진행: 뒤져서 서류를 모으고(서류 단추: 찾은 때별 그림 목록, 안 본 것은 새 표시, 다 쓴 것은 접어 둠), 읽고 추리해서 자물쇠를 연다. 75분이 지나도 끝나지 않는다. 힌트는 세 단계.
 - 참고한 것: 키이스케이프 「필름 바이 밥」의 75분, 드라마, 시간 순서를 쓰는 이야기, 영상 연출이라는 기획만. 문제와 이야기는 새로 만듦.
 
 큰 맵 (문제는 새로 시작할 때마다 달라진다)
@@ -71,6 +72,7 @@ puzzle_box_261224/
 │   ├── sound.ts                  합성 소리
 │   ├── public/assets/            배포되는 에셋 (npm run assets 가 씀)
 │   └── tools/                    fetch-assets·optimize-assets(에셋), shot(단계별 캡처), play·play2(첫째 방·나머지 방 끝까지 자동 플레이), shot2(나머지 방 캡처), play3·shot3(큰 맵 끝까지 자동 플레이·캡처), playnight·shotnight(최종 테마)
+├── repos/dawn-station/           최종 테마를 따로 배포하는 레포 (git 에 안 넣음)
 ├── data/                         원본 에셋, 캡처 (git 에 안 넣음)
 └── conversations/                대화 기록 (git 에 안 넣음)
 ```
@@ -79,6 +81,7 @@ puzzle_box_261224/
 게임: npm run dev (http://localhost:5173), 시험: npm test, 형 검사: npm run typecheck, 빌드: npm run build
 화면 확인(개발 서버를 켠 뒤): node src/tools/play.mjs 390 844, node src/tools/play2.mjs {방 2 ~ 4} 390 844, node src/tools/shot.mjs data/shots
 큰 맵 확인: node src/tools/play3.mjs {맵 1 ~ 5} 390 844, node src/tools/shot3.mjs {맵} 960 600 (끝에 near 를 붙이면 장치마다 가까이)
+최종 테마만 있는 판: VITE_SOLO=1 npm run dev
 최종 테마 확인: node src/tools/playnight.mjs 390 844 (뒤에 막 0 ~ 4 를 붙이면 그 막부터), node src/tools/shotnight.mjs {look, near, paper} 960 600
 맵 고르기: 주소 뒤에 ?night=1 (최종 테마), ?map=1 ~ 5 (큰 맵), ?room=1 ~ 4 (짧은 방). 화질 고정: 주소 뒤에 ?q=0 (높음), 1, 2 (낮음). 없으면 느릴 때 스스로 내려간다.
 

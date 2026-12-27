@@ -6,7 +6,7 @@ import '@fontsource/nanum-pen-script/400.css';
 import './style.css';
 import './night.css';
 import { menu } from './menu';
-import { CALLS, JUMP, LOST, NOTES, TAPE, THINGS, YEAR, ZONE, at, bag, has, here, lackOf, newPlay, nextJump, open, papers, solved, state, store, thing, type Play, type Thing } from './night';
+import { CALLS, JUMP, LOST, NOTES, TAPE, THINGS, YEAR, ZONE, at, bag, has, here, lackOf, newPlay, nextJump, open, papers, shelf, solved, state, stickies, store, thing, type Play, type Thing } from './night';
 import { buildNight, type Spot } from './nightstage';
 import { PAPERS, fonts, render, scene as filmScene } from './papers';
 import { ambience, muted, setMuted, sfx, startAudio } from './sound';
@@ -16,8 +16,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 document.body.classList.add('night'); $('title').textContent = '새벽역 유실물 보관소'; $('lead').innerHTML = '문을 닫는 역의 마지막 밤, 하룻밤 근무를 맡았다.<br>주인을 찾지 못한 물건 셋을 첫차 전에 돌려주자.'; document.title = '새벽역 유실물 보관소'; $('loadmsg').textContent = '역에 불을 켜는 중';
 $('hud').insertAdjacentHTML('afterbegin', '<div id="time" aria-label="첫차까지 남은 시간"></div><div id="bag" aria-label="가방"></div><div id="years" hidden><div id="chips"></div><div id="turn"><button data-t="-12">-1시간</button><button data-t="-1">-5분</button><button data-t="1">+5분</button><button data-t="12">+1시간</button></div></div>');
 $('hud').querySelector('nav')!.insertAdjacentHTML('afterbegin', '<button id="files">서류</button>');
-document.body.insertAdjacentHTML('beforeend', '<div id="bars"></div><div id="line" role="status"></div><div id="white"></div><section id="desk" hidden aria-label="서류"><div id="tabs"></div><div id="page" tabindex="0"><canvas id="sheet"></canvas></div><nav><button id="prev">이전</button><button id="shut" class="main">덮기</button><button id="next">다음</button></nav></section><section id="card" hidden aria-label="이름표"><div><canvas id="front"></canvas><p>서한별<small>1983년 3월 27일<br>새벽역에서 자람</small></p></div></section>');
-menu(params);
+document.body.insertAdjacentHTML('beforeend', '<div id="bars"></div><div id="line" role="status"></div><div id="white"></div><section id="desk" hidden aria-label="서류"><div id="list"></div><div id="paper"><h2 id="ptitle"></h2><div id="page" tabindex="0"><canvas id="sheet"></canvas></div></div><nav><button id="tolist">목록</button><button id="prev">이전</button><button id="shut" class="main">덮기</button><button id="next">다음</button></nav></section><section id="card" hidden aria-label="이름표"><div><canvas id="front"></canvas><p>서한별<small>1983년 3월 27일<br>새벽역에서 자람</small></p></div></section>');
+// 따로 배포한 주소에서는 다른 맵을 고르는 단추가 없다
+if (import.meta.env.VITE_SOLO) { for (const id of ['finale', 'maps', 'short']) $(id).remove(); const t = store.best(); if (t) $('lead').insertAdjacentHTML('beforeend', `<br><small>가장 빠른 기록 ${Math.floor(t / 60)}분 ${t % 60}초</small>`); } else menu(params);
 
 const { renderer, scene, camera, composer, resize, pace, quality } = makeView($<HTMLCanvasElement>('view'), params); camera.near = .05; resize(); addEventListener('resize', () => { resize(); stir = 1; });
 await fonts();
@@ -52,18 +53,28 @@ const known = (t: Thing, q = s) => (t.clues ?? []).every(c => papers(q).includes
 const clockMode = () => focus === 'jump' || focus === 'pclock';
 function hud() {
   const items = bag(s), b = $('bag'); b.replaceChildren(...items.map(([n, use]) => { const q = document.createElement('button'); q.textContent = n; q.onclick = () => { const t = thing(use); if (acting) return; if (t.spot === 'bag' && !lackOf(s, t)) void perform(t); else say(`${n}. ${t.spot === 'bag' ? lackOf(s, t) : '쓸 곳을 찾아보자.'}`); }; return q; })); b.hidden = !!focus;
-  $('files').textContent = `서류 ${papers(s).length}`; $('files').hidden = !papers(s).length; const d = focus && focus !== 'jump' ? thing(focus).device : null; $('redo').hidden = !d || d.k !== 'keys' || !state(s, thing(focus!)).length; $('redo').textContent = '지우기';
+  const fresh = papers(s).filter(x => !s.read!.includes(x)).length; $('files').textContent = `서류 ${papers(s).length}${fresh ? ` · 새 ${fresh}` : ''}`; $('files').hidden = !papers(s).length; const d = focus && focus !== 'jump' ? thing(focus).device : null; $('redo').hidden = !d || d.k !== 'keys' || !state(s, thing(focus!)).length; $('redo').textContent = '지우기';
   $('years').hidden = !clockMode(); $('chips').replaceChildren(...(focus === 'jump' && s.seen.length > 1 ? s.seen.map(e => { const q = document.createElement('button'); q.textContent = YEAR[e]; if (e === s.era) q.setAttribute('aria-current', 'true'); q.onclick = () => { if (e !== s.era && !acting) void travel(e); }; return q; }) : []));
 }
-// 서류 보기
-let page = '';
-function read(id: string) {
-  page = id; const p = PAPERS[id], cv = $<HTMLCanvasElement>('sheet'); $('desk').hidden = false; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `${p.t}. ${render(id, cv, 1)}`); cv.classList.remove('big'); cv.classList.toggle('flat', p.w > p.h * 1.1); $('page').scrollTo(0, 0);
-  const l = papers(s); $('tabs').replaceChildren(...l.map(x => { const b = document.createElement('button'); b.textContent = PAPERS[x].t; if (x === id) b.setAttribute('aria-current', 'true'); b.onclick = () => read(x); return b; })); $('tabs').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); $('prev').hidden = $('next').hidden = l.length < 2; sfx.slide();
+// 서류 보기. 넓은 화면은 왼쪽에 목록, 오른쪽에 서류. 좁은 화면은 목록과 서류를 오간다
+let page = ''; const thumbs = new Map<string, HTMLCanvasElement>();
+const order = () => { const l = shelf(s); return [...l.now.flatMap(g => g.ids), ...l.used]; };
+function list() {
+  const old = $('list').querySelector('details')?.open ?? false, top = $('list').scrollTop, l = shelf(s), notes = stickies(s), make = <K extends keyof HTMLElementTagNameMap>(k: K, text = '') => { const e = document.createElement(k); e.textContent = text; return e; };
+  const grid = (ids: string[]) => { const g = make('div'); g.className = 'grid'; g.append(...ids.map(id => { const b = make('button'); let c = thumbs.get(id); if (!c) { c = make('canvas'); render(id, c, 240 / PAPERS[id].w); thumbs.set(id, c); } b.append(c, make('span', PAPERS[id].t)); b.dataset.id = id; if (!s.read!.includes(id)) b.classList.add('new'); if (id === page) b.setAttribute('aria-current', 'true'); b.onclick = () => read(id); return b; })); return g; };
+  const put: HTMLElement[] = l.now.flatMap(g => [make('h2', g.title), grid(g.ids)]);
+  if (notes.length) { const u = make('ul'); u.append(...notes.map(n => make('li', n))); put.push(make('h2', '물건에 붙어 있던 쪽지'), u); }
+  if (l.used.length) { const d = make('details'); d.open = old || l.used.includes(page); d.append(make('summary', `다 쓴 서류 ${l.used.length}`), grid(l.used)); put.push(d); }
+  $('list').replaceChildren(...put); $('list').scrollTop = top;
 }
-const turnPage = (d: number) => { const l = papers(s); read(l[(l.indexOf(page) + d + l.length) % l.length]); };
-$('shut').onclick = () => { $('desk').hidden = true; closed?.(); closed = null; }; $('prev').onclick = () => turnPage(-1); $('next').onclick = () => turnPage(1); $('files').onclick = () => { if (acting) return; const l = papers(s); read(l.includes(page) ? page : l.at(-1)!); }; $('sheet').onclick = () => $('sheet').classList.toggle('big');
-let closed: (() => void) | null = null;
+function openList() { $('desk').hidden = false; $('desk').classList.remove('reading'); list(); $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }
+function read(id: string) {
+  page = id; if (!s.read!.includes(id)) { s.read!.push(id); save(); } const p = PAPERS[id], cv = $<HTMLCanvasElement>('sheet'), l = order(); $('desk').hidden = false; $('desk').classList.add('reading'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `${p.t}. ${render(id, cv, 1)}`); cv.classList.remove('big'); cv.classList.toggle('flat', p.w > p.h * 1.1); $('page').scrollTo(0, 0);
+  $('ptitle').textContent = `${p.t} (${l.indexOf(id) + 1}/${l.length})`; $('prev').hidden = $('next').hidden = l.length < 2; list(); $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); hud(); sfx.slide();
+}
+const turnPage = (d: number) => { const l = order(); read(l[(l.indexOf(page) + d + l.length) % l.length]); };
+$('shut').onclick = () => { $('desk').hidden = true; }; $('prev').onclick = () => turnPage(-1); $('next').onclick = () => turnPage(1); $('tolist').onclick = openList; $('sheet').onclick = () => $('sheet').classList.toggle('big');
+$('files').onclick = () => { if (acting) return; if (matchMedia('(min-width: 900px)').matches) { const l = order(); read(l.includes(page) ? page : l[0]); } else openList(); };
 
 // ── 할 일 ──────────────────────────────────────────────
 let acting = false; // 푼 뒤 서류가 열릴 때까지 다른 것을 누르지 못하게 한다
@@ -92,7 +103,7 @@ function touch(kind: string) {
   if (kind === 'father') { say(s.done.includes('sign') ? '첫차가 오는 쪽을 보고 계신다.' : '노란 우산을 든 노인이 등을 보이고 앉아 있다. 아직은 부르지 못하겠다.'); return; }
   const own = THINGS.find(x => x.id === kind && here(s, x)), t = at(s, kind) ?? own; if (t) visit(t); else if (OUT[kind]) say(OUT[kind]);
 }
-async function go(zone: number, yaw: number) { if (scenePlaying) return; scenePlaying = true; sfx.door(); $('fade').classList.add('on'); await wait(380); s.zone = zone; w.enter(zone, s.era, s.done); mood(); head.yaw = yaw; head.pitch = -.08; setFocus(null); cut(); save(); $('fade').classList.remove('on'); scenePlaying = false; say(zone === 1 ? `${ZONE[1]}, ${YEAR[s.era]}` : ZONE[zone], 2400); }
+async function go(zone: number, yaw: number) { if (scenePlaying) return; scenePlaying = true; if (s.zone + zone === 1) sfx.steps(); else sfx.door(); $('fade').classList.add('on'); await wait(380); s.zone = zone; w.enter(zone, s.era, s.done); mood(); head.yaw = yaw; head.pitch = -.08; setFocus(null); cut(); save(); $('fade').classList.remove('on'); scenePlaying = false; say(zone === 1 ? `${ZONE[1]}, ${YEAR[s.era]}` : ZONE[zone], 2400); }
 const mood = () => ambience(s.zone === 1 && s.era === 1 && !s.done.includes('return1') ? 'rain' : s.zone === 1 && s.era === 2 ? 'wind' : '');
 /** 답을 넣은 뒤에 맞는지 본다 */
 let checking = 0;
@@ -115,7 +126,7 @@ const travel = (e: number) => play(async () => {
 const [A, B] = w.cast, walk = (o: typeof A, x0: number, x1: number, d: number, look: Parameters<typeof A.draw>[0]) => { o.o.visible = true; return tween(d, (k, _dt) => { o.o.position.x = x0 + (x1 - x0) * k; o.draw({ ...look, dir: Math.sign(x1 - x0) || look?.dir || 1, step: k >= 1 ? .5 : Math.round(k * d * 9) / 9 * 6.5 }); }); };
 const still = (o: typeof A, x: number, look: Parameters<typeof A.draw>[0]) => { o.o.visible = true; o.o.position.x = x; o.draw({ step: .5, ...look }); }, CAP = { cap: true }, UMB = '#efb92b';
 const cuts: Record<string, () => Promise<void>> = {
-  shutter: () => play(async () => { film(V(0, 1.4, -.3), V(0, 1.25, 2.8), 52); sfx.door(); await wait(500); await tween(2.8, k => { w.shutter.scale.y = Math.max(.03, 1 - k); }); await tell('셔터가 올라가자 오래된 공기가 밀려온다.'); $('fade').classList.add('on'); await wait(400); s.zone = 1; w.enter(1, 0, s.done); head.yaw = 0; film(V(0, 1.7, 2.8), V(-.8, 1.8, -4), 60, 9); cut(); $('fade').classList.remove('on'); film(V(-.3, 1.7, 1.2), V(-.8, 2.3, -4), 58, .5); await tell('불 꺼진 대합실. 시계는 0시 20분에 멈춰 있다.', '물건은 그것이 있던 때, 있던 자리에 돌려주어야 한다. 꼬리표를 다시 보자.'); save(); }),
+  shutter: () => play(async () => { film(V(0, 1.4, -.3), V(0, 1.25, 2.8), 52); sfx.shutter(); await wait(500); await tween(2.8, k => { w.shutter.scale.y = Math.max(.03, 1 - k); }); await tell('셔터가 올라가자 오래된 공기가 밀려온다.'); $('fade').classList.add('on'); await wait(400); s.zone = 1; w.enter(1, 0, s.done); head.yaw = 0; film(V(0, 1.7, 2.8), V(-.8, 1.8, -4), 60, 9); cut(); $('fade').classList.remove('on'); film(V(-.3, 1.7, 1.2), V(-.8, 2.3, -4), 58, .5); await tell('불 꺼진 대합실. 시계는 0시 20분에 멈춰 있다.', '물건은 그것이 있던 때, 있던 자리에 돌려주어야 한다. 꼬리표를 다시 보자.'); save(); }),
   call: () => play(async () => { film(V(-3, 1.6, 2.9), V(-3.3, 1.45, 4.4), 46); sfx.key(); await wait(500); await tell('「별이니? 아빠가 조금 늦는다. 비가 많이 와서.」', '「기차놀이 순서 기억하지? 장난감 상자 열고 놀고 있어.」', '「비가 오면 언제든, 아빠가 우산 들고 마중 나갈게. 약속.」'); }),
   rain: () => play(async () => { film(V(-.7, 1.6, -.6), V(-.9, 1.55, -5), 50, 1.1); await tell('긴 의자에 노란 우산을 내려놓았다.'); sfx.theme(); still(B, -1.6, { size: .62, pack: true, dir: 1 }); void walk(A, 5, -.35, 4.6, { ...CAP, umbrella: UMB }); await tell('창밖에서 누가 뛰어온다.', '「많이 기다렸지. 아빠 왔다.」'); await wait(300); void walk(A, -.35, -5.6, 7, { ...CAP, umbrella: UMB }); void walk(B, -1.0, -6.1, 7, { size: .62, pack: true }); void tween(5, k => { (w.drops.material as THREE.LineBasicMaterial).opacity = .45 * (1 - k); }); ambience(''); await tell('아이는 우산 밑으로 쏙 들어간다. 두 그림자가 빗속을 걸어간다.', '비가 그쳤다. 우산이 있던 자리에 꼬리표만 남았다.'); A.o.visible = B.o.visible = false; w.enter(1, 1, s.done); (w.drops.material as THREE.LineBasicMaterial).opacity = .45; }),
   tape: () => play(async () => { await wait(200); TAPE.forEach((n, i) => setTimeout(() => sfx.bell([523, 587, 659, 784, 880][n]), i * 520)); await tell('종소리가 여섯 번. 그런데 어딘가 이상하다.', '「…라와녀다 잘, …아별…」', '테이프가 거꾸로 감겨 있다.'); }),
@@ -126,7 +137,7 @@ const cuts: Record<string, () => Promise<void>> = {
   }),
   autumn: () => play(async () => { film(V(-.7, 1.6, -.4), V(-.9, 1.6, -5), 52, 1.1); await tell('긴 의자에 카메라를 내려놓았다.'); sfx.theme(); await walk(A, 5, -.7, 6.5, { cane: true, cap: true, size: .96 }); await tell('지팡이를 짚은 사람이 나무 아래에 멈춘다.', '「나무가 많이 컸구나. 별이도… 이만큼 컸을까.」'); $('white').style.opacity = '1'; sfx.lamp(); await wait(120); await tween(.9, k => { $('white').style.opacity = String(1 - k); }); await tell('찰칵. 아무도 누르지 않은 사진기가 혼자 울렸다.', '물건 셋을 모두 돌려주었다. 이제 지금으로 돌아가 승강장 문을 열자.'); A.o.visible = false; }),
   name: () => play(async () => {
-    film(V(3.9, 1.6, -2.6), V(4.5, 1.4, -4.5), 48); await tell('서한별. 이름을 맞추자 자물쇠가 풀렸다.', '그러고 보니 이름표를 아직 달지 않았다. 「뒷면은 주인 이름을 알게 되면 볼 것.」'); const cv = $<HTMLCanvasElement>('front'); render('badge', cv, 1); $('card').hidden = false; await wait(1500); sfx.theme(); $('card').classList.add('flip'); await wait(1300); await tell('뒷면에 이름이 적혀 있다. 서한별.', '3월 27일. 진열장의 번호. 아버지가 끝까지 잊지 않으려던 날.', '유실물의 주인은 나였다.'); $('card').hidden = true; $('fade').classList.add('on'); await wait(500); s.zone = 2; w.enter(2, 0, s.done); mood(); head.yaw = 0; film(V(.6, 1.6, 3.4), V(-1, 1.3, -4), 56, 9); cut(); $('fade').classList.remove('on'); film(V(-.6, 1.55, 2.2), V(-1.4, 1.1, -3), 50, .5); await tell('승강장에 새벽빛이 든다.', '긴 의자에 누가 앉아 있다. 노란 우산을 들고.', '첫차를 부르자. 신호를 보내고, 멈춘 시계를 맞추면 된다.'); save();
+    film(V(3.9, 1.6, -2.6), V(4.5, 1.4, -4.5), 48); await tell('서한별. 이름을 맞추자 자물쇠가 풀렸다.', '그러고 보니 이름표를 아직 달지 않았다. 「뒷면은 주인 이름을 알게 되면 볼 것.」'); const cv = $<HTMLCanvasElement>('front'); render('badge', cv, 1); $('card').hidden = false; await wait(1500); sfx.theme(); $('card').classList.add('flip'); await wait(1300); await tell('뒷면에 이름이 적혀 있다. 서한별.', '3월 27일. 진열장의 번호. 아버지가 끝까지 잊지 않으려던 날.', '유실물의 주인은 나였다.'); $('card').hidden = true; $('fade').classList.add('on'); sfx.door(); await wait(700); s.zone = 2; w.enter(2, 0, s.done); mood(); head.yaw = 0; film(V(.6, 1.6, 3.4), V(-1, 1.3, -4), 56, 9); cut(); $('fade').classList.remove('on'); film(V(-.6, 1.55, 2.2), V(-1.4, 1.1, -3), 50, .5); await tell('승강장에 새벽빛이 든다.', '긴 의자에 누가 앉아 있다. 노란 우산을 들고.', '첫차를 부르자. 신호를 보내고, 멈춘 시계를 맞추면 된다.'); save();
   }),
   end: () => play(async () => {
     over = true; store.finish(s.seconds); store.clear(); film(V(1.6, 1.6, 2.4), V(-1, 1.4, -4), 54, .9); sfx.train(); await tween(5.2, k => { w.train2.position.x = 40 - 52 * (1 - (1 - k) ** 2); }); await tell('첫차가 들어온다. 노인이 천천히 일어난다.'); w.father.m.map = w.father.stand; w.father.m.needsUpdate = true; w.father.g.position.set(-.5, 1.28, -.55); w.father.g.scale.set(1.02, 1.55, 1); sfx.theme(); film(V(-.2, 1.5, 1.9), V(-.55, 1.35, -3), 46, .7); await tell('「…기차에서 내리는 사람이 없네. 오늘도 안 오려나.」', '「아버지.」', '노인이 돌아본다. 한참을 본다.', '「비가 안 와도… 마중은 나와야지. 늦었구나, 별아.」', '「네. 많이 늦었어요.」', '노란 우산이 두 사람 위로 펴진다. 비는 오지 않는다.'); sfx.theme(); await tween(2.6, k => { $('white').style.opacity = String(k); });
