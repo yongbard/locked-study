@@ -354,7 +354,7 @@ $('hint').onclick = () => {
     const f = faceNow(); if (f < 0) { say(`남은 면은 ${FACE_NAME.filter((_, i) => !s.solved[i]).join(', ')}입니다. 면을 눌러 다가간 뒤 힌트를 누르세요.`, 6000); return; }
     const { rule } = w.panels[f]; s.hints++; s.lv[f] = Math.min(3, s.lv[f] + 1);
     const a = s.lv[f] > 2 ? nextMove(rule, s.p[f]) : null;
-    say(s.lv[f] < 3 ? rule.hints[s.lv[f] - 1] : a === null ? '여기서는 풀 길이 없습니다. 다시 놓기를 누르고 처음부터 해 보세요.' : `다음 수: ${rule.name(a, s.p[f])}`, 9000); hud(); save(); return;
+    say(s.lv[f] < 3 ? rule.hints[s.lv[f] - 1] : a === null ? '여기서는 풀 길이 없습니다. 초기화를 누르고 처음부터 해 보세요.' : `다음 수: ${rule.name(a, s.p[f])}`, 9000); hud(); save(); return;
   }
   const list = HINTS[s.stage]; if (!list.length) return;
   if (s.hintLevel < list.length) { s.hintLevel++; s.hints++; save(); }

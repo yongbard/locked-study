@@ -36,5 +36,5 @@ await wait(6500); await p.screenshot({ path: `${out}/r${room}_key_${W}.png` });
 { const q = await p.evaluate(() => { const g = window.__game, v = g.w.key.getWorldPosition(new g.THREE.Vector3()).project(g.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); await p.mouse.click(...q); }
 await p.waitForSelector('#end:not([hidden])', { timeout: 15000 }); await wait(1800); await p.screenshot({ path: `${out}/r${room}_end_${W}.png` });
 assert.deepEqual(errs, []); console.log(`${room}번째 방 ${W}x${H} 끝까지 통과:`, await p.$eval('#result', e => e.textContent));
-if (room < 4) { await p.click('#again'); await p.waitForSelector('#start:not([hidden])', { timeout: 60000 }); await wait(300); assert(p.url().includes(`room=${room + 1}`)); assert.match(await p.$eval('#rooms', e => e.textContent), /탈출함/); }
+if (room < 4) { await p.click('#again'); await p.waitForSelector('#start:not([hidden])', { timeout: 60000 }); await wait(300); assert(p.url().includes(`room=${room + 1}`)); assert.match(await p.$eval('#rooms', e => e.textContent), /탈출 성공/); }
 await b.close(); process.exit(0);

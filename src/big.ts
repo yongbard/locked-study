@@ -173,7 +173,7 @@ $('hint').onclick = () => {
     const names = free.slice(0, 4).map(({ x }) => (m.zones.length > 1 ? `${m.zones[x.zone]}의 ${x.name}` : x.name)).join(', '), end = m.stations.find(x => x.id === m.last)!; say(way ? `이제 ${way.name}에 들어갈 수 있습니다.` : free.length ? `지금 풀 수 있는 것: ${names}.` : `남은 것은 ${end.name}입니다. ${end.clue}`, 9000); return;
   }
   const r = rules[i]; s.hints++; s.lv[i] = Math.min(3, s.lv[i] + 1); const a = s.lv[i] > 2 ? nextMove(r, s.p[i]) : null;
-  say(s.lv[i] < 3 ? r.hints[s.lv[i] - 1] : a === null ? '여기서는 풀 길이 없습니다. 다시 놓기를 누르고 처음부터 해 보세요.' : `다음 수: ${r.name(a, s.p[i])}`, 10000); hud(); save();
+  say(s.lv[i] < 3 ? r.hints[s.lv[i] - 1] : a === null ? '여기서는 풀 길이 없습니다. 초기화를 누르고 처음부터 해 보세요.' : `다음 수: ${r.name(a, s.p[i])}`, 10000); hud(); save();
 };
 $('sound').onclick = () => { setMuted(!muted); $('sound').textContent = muted ? '소리 꺼짐' : '소리 켜짐'; };
 $('again').onclick = () => { params.set('map', String(m.level < MAPS.length ? m.level + 1 : 1)); location.search = params.toString(); };
