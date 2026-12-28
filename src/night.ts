@@ -8,7 +8,8 @@ export type Device =
   | { k: 'wheels'; faces: string[][]; ans: number[] }        // 바퀴 자물쇠
   | { k: 'keys'; labels: string[]; ans: number[] }           // 차례로 누르는 단추
   | { k: 'clock'; ans: number }                              // 바늘 맞추기. 값은 5분 단위(0 ~ 143)
-  | { k: 'order'; ans: number[] };                           // 필름 조각 자리 바꾸기
+  | { k: 'order'; ans: number[] }                            // 필름 조각 자리 바꾸기
+  | { k: 'crank'; ans: number };                             // 손잡이 돌려 감기. 값은 12분의 1바퀴
 export interface Thing {
   id: string; spot: string; zone: number; eras?: number[]; name: string;
   needs?: string[]; lack?: string[];   // lack[i] 는 needs[i] 가 없을 때 하는 말
@@ -27,8 +28,8 @@ const same = (n: number, f: string[]) => Array.from({ length: n }, () => f);
 // ── 문제의 재료. 시험이 답과 맞춰 본다 ─────────────────────────────
 /** 선반의 물건: 모형, 이름, 꼬리표 번호, 맡은 시각(없으면 오늘 것이 아님), 주운 곳 */
 export const LOST: [string, string, string, string, string][] = [
-  ['alarm_clock_01', '자명종', '3172', '00:07', '막차 셋째 칸'], ['fishermans_hat', '낚시 모자', '3168', '05:52', '승강장 끝'],
-  ['Ukulele_01', '작은 기타', '3171', '23:48', '대합실 의자'], ['rubber_boots', '고무장화', '3170', '18:20', '개찰구 앞'],
+  ['alarm_clock_01', '자명종', '3172', '23:40', '승강장 의자'], ['fishermans_hat', '낚시 모자', '3168', '05:52', '승강장 끝'],
+  ['Ukulele_01', '작은 기타', '3171', '21:15', '대합실 의자'], ['rubber_boots', '고무장화', '3170', '18:20', '개찰구 앞'],
   ['Megaphone_01', '확성기', '2987', '', ''], ['baseball_01', '야구공', '3052', '', ''], ['plastic_thermos', '보온병', '3169', '11:35', '매표소 창구'], ['round_spectacles', '둥근 안경', '3027', '', '']];
 export const FIRST = '05:45';
 /** 노선도. 급행이 서는 역은 true */
@@ -61,18 +62,19 @@ export const THINGS: Thing[] = [
   // ── 1막. 보관소 ──
   { id: 'order', spot: 'order', zone: 0, name: '업무 지시서', papers: ['order'] },
   { id: 'ledger', spot: 'ledger', zone: 0, name: '접수 대장', papers: ['ledger'] },
-  { id: 'map', spot: 'map', zone: 0, name: '노선도', papers: ['map'] },
-  { id: 'photos', spot: 'photos', zone: 0, name: '벽의 액자', papers: ['photos'] },
-  { id: 'calendar', spot: 'calendar', zone: 0, name: '달력', papers: ['calendar'] },
-  { id: 'drawer', spot: 'drawer', zone: 0, name: '책상 서랍', device: digits('3172'), intro: '네 자리 번호 자물쇠다. 숫자를 위아래로 밀거나 화살표를 누르면 돌아간다.', say: '서랍이 열렸다. 반환 기록과 신호 규정이 들어 있다.', papers: ['delivery', 'rule'], clues: ['order', 'ledger'],
-    hints: ['업무 지시서에 따르면 답은 오늘 마지막으로 맡은 물건의 번호입니다. 번호는 선반 위 물건의 꼬리표에 있습니다.', '이 역의 하루는 첫차부터 막차까지입니다. 자정을 넘긴 00:07이 23:48보다 나중입니다.', '00:07에 맡은 것은 자명종입니다. 번호는 3172입니다.'] },
-  { id: 'cabinet', spot: 'cabinet', zone: 0, name: '열쇠함', device: words(same(3, STOPS), ['여울', '안개', '고개']), intro: '역 이름이 적힌 바퀴가 세 개 있다.', say: '열쇠함이 열렸다. 셔터 손잡이가 걸려 있다.', gives: [['셔터 손잡이', 'shutter']], papers: [], clues: ['delivery', 'map'],
+  { id: 'map', spot: 'map', zone: 0, name: '노선도', papers: ['map'], needs: ['drawer'], lack: ['이 근처 역이 그려진 노선도다. 우선 지시서대로 책상 서랍부터 열자.'] },
+  { id: 'photos', spot: 'photos', zone: 0, name: '벽의 액자', papers: ['photos'], needs: ['drawer'], lack: ['옛날 기차 사진이 다섯 장 걸려 있다. 우선 지시서대로 책상 서랍부터 열자.'] },
+  { id: 'calendar', spot: 'calendar', zone: 0, name: '달력', papers: ['calendar'], needs: ['drawer'], lack: ['이달 달력이다. 우선 지시서대로 책상 서랍부터 열자.'] },
+  { id: 'drawer', spot: 'drawer', zone: 0, name: '책상 서랍', device: digits('3172'), intro: '네 자리 번호 자물쇠다. 숫자를 위아래로 밀거나 화살표를 누르면 돌아간다.', say: '서랍이 열렸다. 반환 기록이 들어 있다.', papers: ['delivery'], clues: ['order', 'ledger'], cut: 'why',
+    hints: ['업무 지시서에 따르면 답은 오늘 마지막으로 맡은 물건의 번호입니다. 접수 대장의 맨 아랫줄을 보세요.', '맨 아랫줄은 자명종입니다. 오른쪽 선반에서 자명종을 찾아 꼬리표를 보세요.', '자명종의 꼬리표 번호는 3172입니다.'] },
+  { id: 'cabinet', spot: 'cabinet', zone: 0, name: '열쇠함', needs: ['drawer'], lack: ['역 이름으로 잠긴 열쇠함이다. 우선 책상 서랍부터 열자.'], device: words(same(3, STOPS), ['여울', '안개', '고개']), intro: '역 이름이 적힌 바퀴가 세 개 있다.', say: '열쇠함이 열렸다. 셔터 손잡이가 걸려 있다.', gives: [['셔터 손잡이', 'shutter']], papers: [], clues: ['delivery', 'map'],
     hints: ['서랍에 있던 반환 기록을 노선도 위에서 따라가 보세요. 내린 역 세 곳이 차례로 답입니다.', '급행은 검은 동그라미로 표시된 역에만 섭니다. 새벽역을 떠나 첫 번째로 서는 역은 돌담, 두 번째는 여울입니다.', '여울, 안개, 고개입니다.'] },
-  { id: 'locker', spot: 'locker', zone: 0, name: '직원 사물함', device: { k: 'keys', labels: ['▲', '▶', '▼', '◀'], ans: [1, 0, 3, 3, 2] }, intro: '화살표 버튼 네 개와 램프 다섯 개가 있다. 다섯 번 눌러야 하는 것 같다. 문에 「기차가 향한 방향, 오래된 순서대로」라고 적혀 있다.', say: '사물함이 열렸다. 이름이 비어 있는 명찰과 쪽지 한 장이 있다.', papers: ['badge', 'days'], clues: ['photos'],
+  { id: 'locker', spot: 'locker', zone: 0, name: '직원 사물함', needs: ['drawer'], lack: ['직원 사물함이 잠겨 있다. 우선 책상 서랍부터 열자.'], device: { k: 'keys', labels: ['▲', '▶', '▼', '◀'], ans: [1, 0, 3, 3, 2] }, intro: '화살표 버튼 네 개와 램프 다섯 개가 있다. 다섯 번 눌러야 하는 것 같다. 문에 「기차가 향한 방향, 오래된 순서대로」라고 적혀 있다.', say: '사물함이 열렸다. 이름이 비어 있는 명찰과 쪽지 한 장이 있다.', papers: ['badge', 'days'], clues: ['photos'],
     hints: ['벽의 액자 다섯 개를 보세요. 전조등이 비추는 쪽이 기차가 향한 방향입니다.', '걸린 순서가 아니라 연도 순서입니다. 1985, 1989, 1994, 2001, 2011.', '오른쪽, 위, 왼쪽, 왼쪽, 아래입니다.'] },
-  { id: 'case', spot: 'case', zone: 0, name: '유리 진열장', device: digits('0327'), intro: '「주인을 찾지 못한 물건」. 네 자리 번호 자물쇠다.', say: '우산, 카세트테이프, 카메라. 돌려주지 못한 물건 세 개를 챙겼다.', gives: [['노란 우산', 'return1'], ['카세트테이프', 'listen'], ['카메라', 'return3']], papers: ['tag1', 'tag2', 'tag3'], clues: ['days', 'calendar'],
+  { id: 'case', spot: 'case', zone: 0, name: '유리 진열장', needs: ['drawer'], lack: ['우산, 카세트테이프, 카메라가 들어 있다. 우선 책상 서랍부터 열자.'], device: digits('0327'), intro: '「주인을 찾지 못한 물건」. 네 자리 번호 자물쇠다.', say: '우산, 카세트테이프, 카메라. 돌려주지 못한 물건 세 개를 챙겼다.', gives: [['노란 우산', 'return1'], ['카세트테이프', 'listen'], ['카메라', 'return3']], papers: ['tag1', 'tag2', 'tag3'], clues: ['days', 'calendar'],
     hints: ['사물함의 쪽지에 날짜가 네 줄 있습니다. 벽의 달력이 필요합니다.', '쪽지 한 줄마다, 달력에서 그 날짜들을 순서대로 선으로 이어 보세요. 숫자가 나타납니다.', '0, 3, 2, 7이 나타납니다. 0327입니다.'] },
-  { id: 'shutter', spot: 'shutter', zone: 0, name: '대합실 셔터', needs: ['cabinet', 'case'], lack: ['셔터를 감아올릴 손잡이가 없다.', '손잡이는 있지만, 지시서대로 돌려줄 물건 세 개부터 챙기자.'], cut: 'shutter', say: '셔터가 올라간다. 대합실이다.' },
+  { id: 'shutter', spot: 'shutter', zone: 0, name: '대합실 셔터', needs: ['cabinet'], lack: ['셔터를 들어 올려 보지만 조금 들리다 걸린다. 옆의 감개에 끼울 손잡이가 필요하다.'], device: { k: 'crank', ans: 36 }, intro: '손잡이를 끼웠다. 손잡이를 잡고 시계 방향으로 빙글빙글 돌리자.', clues: ['cabinet'], cut: 'shutter', say: '셔터가 끝까지 올라갔다.',
+    hints: ['열쇠함에서 셔터 손잡이를 얻었습니다. 셔터 오른쪽 벽에 감개가 있습니다.', '손잡이를 누른 채 시계 방향으로 원을 그리며 돌리세요. 손잡이를 여러 번 눌러도 됩니다.', '세 바퀴를 돌리면 셔터가 다 올라갑니다.'] },
 
   // ── 대합실: 지금 ──
   { id: 'board0', spot: 'board', zone: 1, eras: [N], name: '낡은 시간표', papers: ['tt0'] },
@@ -98,7 +100,7 @@ export const THINGS: Thing[] = [
     hints: ['전화 속 아빠가 동물들이 기차에 탄 순서를 말해 주었습니다. 단서 목록에서 다시 볼 수 있습니다.', '맨 앞은 코끼리, 맨 뒤는 오리입니다. 곰은 말 바로 앞에 붙어 있고, 토끼는 코끼리 바로 뒤가 아닙니다.', '코끼리, 곰, 말, 토끼, 오리입니다.'] },
   { id: 'plant', spot: 'plant', zone: 1, eras: [E89], name: '창밖 화단', needs: ['toybox'], lack: ['비에 젖은 빈 화단이다. 무언가 심을 수 있을 것 같다.'], say: '창을 열고 화단에 은행 씨앗을 묻었다. 자라려면 여러 해가 걸리겠지.', again: '씨앗을 심은 자리에 비가 내린다.',
     hints: ['은행 씨앗이 있습니다. 심을 곳을 찾아보세요. 일찍 심을수록 크게 자랍니다.', '1989년 대합실의 창밖에 빈 화단이 있습니다.', '1989년으로 가서 창밖 화단을 누르세요.'] },
-  { id: 'return1', spot: 'bench', zone: 1, eras: [E89], name: '긴 의자', needs: ['case', 'phone', 'toybox'], lack: ['', '아이의 아빠는 왜 늦는 걸까. 전화로 물어볼 수 있을지 모른다.', '아이의 장난감 상자를 먼저 열어 보자.'], cut: 'rain', papers: ['back1'],
+  { id: 'return1', spot: 'bench', zone: 1, eras: [E89], name: '긴 의자', needs: ['case', 'phone', 'toybox'], lack: ['돌려줄 물건이 아직 없다. 보관소의 유리 진열장부터 열자.', '아이의 아빠는 왜 늦는 걸까. 전화로 물어볼 수 있을지 모른다.', '아이의 장난감 상자를 먼저 열어 보자.'], cut: 'rain', papers: ['back1'],
     hints: ['우산 꼬리표에 주운 곳이 적혀 있습니다. 주인은 거기에서 기다리고 있었습니다.', '1989년 대합실의 긴 의자입니다.', '1989년의 긴 의자를 누르면 우산을 내려놓습니다.'] },
 
   // ── 3막. 2001년 겨울 ──
@@ -109,13 +111,13 @@ export const THINGS: Thing[] = [
   { id: 'boxes', spot: 'boxes', zone: 1, eras: [E01], name: '물품 보관함', papers: ['boxes'] },
   { id: 'lockers', spot: 'lockers', zone: 1, eras: [E01], name: '보관함 번호판', papers: ['letter2', 'ticketC'], device: { k: 'keys', labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ans: [9, 6, 1, 7] }, intro: '「칸 번호 두 자리와 맡긴 날짜 두 자리를 누르십시오.」 칸마다 스티커가 붙어 있다.', say: '보관함이 열렸다. 목도리, 워크맨, 편지, 그리고 표 한 장.', gives: [['목도리', 'wrap'], ['워크맨', 'listen']], clues: ['memo2', 'tag2', 'boxes'],
     hints: ['의자 위의 쪽지에 어느 칸인지 적혀 있습니다. 날짜는 테이프의 꼬리표에 있습니다.', '위 칸에 눈사람, 왼쪽에 고장, 오른쪽에 하트가 있는 칸은 하나뿐입니다. 2001년 2월의 마지막 날은 28일입니다.', '07번 칸, 28일. 0728입니다.'] },
-  { id: 'listen', spot: 'bag', zone: 1, name: '워크맨', needs: ['case', 'lockers'], lack: ['', '테이프를 재생할 기계가 없다.'], say: '워크맨에 테이프를 넣었다. 종소리와 목소리가 들린다.', papers: ['tape'], cut: 'tape',
-    hints: ['테이프와 워크맨이 있습니다.', '화면 왼쪽 위에 가진 물건이 있습니다. 워크맨을 눌러 보세요.', '왼쪽 위의 워크맨을 누르면 테이프가 재생됩니다.'] },
+  { id: 'listen', spot: 'bag', zone: 1, name: '워크맨', needs: ['case', 'lockers'], lack: ['', '테이프를 재생할 기계가 없다.'], say: '종소리에 이어 목소리가 들린다.', papers: ['tape'], cut: 'tape',
+    hints: ['테이프와 워크맨이 있습니다.', '화면 왼쪽 위에 가진 물건이 있습니다. 워크맨을 눌러 보세요.', '왼쪽 위의 워크맨을 누르고, 테이프를 끌어다 넣은 뒤 감개를 빙글 돌리세요.'] },
   { id: 'till', spot: 'till', zone: 1, eras: [E01], name: '매표소 금고', device: digits('2964'), intro: '창구에 숫자판이 붙어 있다. 「표 세 장을 겹쳤을 때 모두 뚫린 칸, 왼쪽 위부터」', say: '금고가 열렸다. 방송 장비 열쇠가 들어 있다.', gives: [['방송 장비 열쇠', 'chime']], papers: [], clues: ['ticketA', 'ticketB', 'ticketC', 'fare'],
-    hints: ['구멍 뚫린 표가 세 장 필요합니다. 현재의 긴 의자, 1989년의 매점, 2001년의 보관함에 있습니다.', '모서리가 잘린 곳을 같은 쪽으로 맞춰 겹치세요. 보관함에서 나온 표는 거꾸로 들어 있습니다. 세 장 모두 뚫린 칸은 네 곳입니다.', '첫 줄 둘째, 둘째 줄 넷째, 넷째 줄 첫째, 다섯째 줄 다섯째. 2964입니다.'] },
+    hints: ['구멍 뚫린 표가 세 장 필요합니다. 현재의 긴 의자, 1989년의 매점, 2001년의 보관함에 있습니다.', '금고 앞에서 「표 겹쳐 보기」를 누르면 표를 숫자판 위에 끌어다 놓을 수 있습니다. 보관함에서 나온 표는 거꾸로 되어 있으니 눌러서 돌리세요.', '첫 줄 둘째, 둘째 줄 넷째, 넷째 줄 첫째, 다섯째 줄 다섯째. 2964입니다.'] },
   { id: 'fare', spot: 'fare', zone: 1, eras: [E01], name: '창구의 숫자판', papers: ['fare'] },
   { id: 'chime', spot: 'desk', zone: 1, eras: [E01], name: '방송 장비', needs: ['till'], lack: ['방송 장비가 잠겨 있다. 열쇠가 있어야 한다.'], device: { k: 'keys', labels: NOTES, ans: [...TAPE].reverse() }, intro: '종이 다섯 개 있다. 여섯 음으로 된 안내 방송 멜로디를 맞게 치면 방송이 켜진다.', say: '방송이 켜졌다. 그날 나가지 못한 목소리가 역에 울린다.', papers: ['announce'], clues: ['tape'], cut: 'announce',
-    hints: ['테이프에서 들린 종소리가 그 멜로디입니다. 워크맨으로 들은 것은 단서 목록에서 다시 볼 수 있습니다.', '테이프는 거꾸로 감겨 있었습니다. 들린 순서를 거꾸로 뒤집어야 합니다.', '레, 솔, 도, 레, 라, 미입니다.'] },
+    hints: ['테이프에서 들린 종소리가 그 멜로디입니다. 워크맨으로 들은 것은 단서 목록에서 다시 볼 수 있습니다.', '테이프는 거꾸로 감겨 있었습니다. 「테이프 돌려 보기」에서 감개를 반대로 돌리면 원래 멜로디가 들립니다.', '레, 솔, 도, 레, 라, 미입니다.'] },
   { id: 'wrap', spot: 'plant', zone: 1, eras: [E01], name: '창밖 어린 나무', needs: ['plant', 'lockers'], lack: ['눈 덮인 빈 화단이다. 아주 오래전에 무언가를 심었다면 지금쯤 자랐을 텐데.', '어린 은행나무가 눈 속에서 떨고 있다. 감싸 줄 것이 있으면 좋겠다.'], say: '어린 은행나무에 목도리를 둘러 주었다. 이제 겨울을 넘길 것이다.', again: '목도리를 두른 나무 위로 눈이 쌓인다.',
     hints: ['목도리가 있습니다. 2001년의 겨울에 추위를 타는 것이 하나 더 있습니다.', '1989년에 은행 씨앗을 심었다면, 2001년 창밖에 어린 나무가 있습니다.', '2001년으로 가서 창밖 화단을 누르세요.'] },
   { id: 'return2', spot: 'bench', zone: 1, eras: [E01], name: '긴 의자', needs: ['chime'], lack: ['주인은 무엇을 듣지 못하고 떠난 걸까. 방송 장비를 살펴보자.'], cut: 'snow', papers: ['back2', 'photo'],
@@ -139,14 +141,15 @@ export const THINGS: Thing[] = [
   { id: 'name', spot: 'gate', zone: 1, eras: [N], name: '승강장 문', needs: ['return3'], lack: ['승강장 문이다. 「물건 세 개를 모두 돌려준 근무자만 나갈 수 있음」이라고 적혀 있다.'], device: words([[...'강김박서윤이정한'], [...'가나민새은지하한'], [...'강별빛수아연우진']], ['서', '한', '별']), intro: '「세 물건의 주인은 한 사람이다. 이름을 맞추시오.」', say: '문이 열린다.', clues: ['photos', 'diary', 'letter2', 'lastnote', 'back3'], cut: 'name',
     hints: ['노란 우산은 별이의 것이고, 테이프와 카메라는 아버지가 별이에게 남긴 것입니다. 별이의 진짜 이름을 찾으세요.', '그림일기 표지에 이름이 있고 성만 번졌습니다. 성은 아버지와 같습니다. 별이의 아버지는 새벽역 역장이고, 역장의 이름은 보관소 액자에 있습니다.', '서한별입니다.'] },
   { id: 'gate1', spot: 'gate', zone: 1, eras: [E89, E01, E11], name: '승강장 문', quiet: true, say: '승강장 문은 잠겨 있다. 이 시대에서는 열 수 없는 것 같다.' },
+  { id: 'rule', spot: 'rule', zone: 2, name: '신호 규정', papers: ['rule'] },
   { id: 'sign', spot: 'sign', zone: 2, name: '신호기', device: { k: 'keys', labels: COLORS, ans: [2, 3, 1] }, intro: '색깔 버튼이 네 개 있다. 세 번 누르면 첫차에 신호가 전달된다.', say: '멀리서 기적 소리가 대답한다.', clues: ['rule', 'back1', 'back2', 'back3'],
-    hints: ['서랍에 있던 신호 규정과, 돌려준 물건 세 개의 꼬리표 뒷면을 보세요.', '비, 눈, 맑음이 각각 노랑, 파랑, 초록입니다. 첫차 신호는 최근 날씨부터 거꾸로 켭니다.', '초록, 파랑, 노랑입니다.'] },
-  { id: 'pclock', spot: 'pclock', zone: 2, name: '승강장 시계', needs: ['sign'], lack: ['시계가 멈춰 있다. 신호부터 보내자.'], device: { k: 'clock', ans: 5 * 12 + 9 }, intro: '멈춘 시계를 첫차 시각에 맞추자. 바늘을 드래그하거나 아래 버튼을 누르면 움직인다.', say: '기차가 들어온다.', clues: ['notice', 'tt2'], cut: 'end',
+    hints: ['신호기 옆에 걸린 신호 규정과, 돌려준 물건 세 개의 꼬리표 뒷면을 보세요.', '비, 눈, 맑음이 각각 노랑, 파랑, 초록입니다. 첫차 신호는 최근 날씨부터 거꾸로 켭니다.', '초록, 파랑, 노랑입니다.'] },
+  { id: 'pclock', spot: 'pclock', zone: 2, name: '승강장 시계', needs: ['sign'], lack: ['시계가 멈춰 있다. 신호부터 보내자.'], device: { k: 'clock', ans: 5 * 12 + 9 }, intro: '멈춘 시계를 첫차 시각에 맞추자. 바늘을 드래그하거나 아래 버튼을 누르면 움직인다.', say: '기차가 들어온다.', clues: ['notice', 'tt1'], cut: 'end',
     hints: ['현재 시간표에는 첫차 시각이 벗겨져 있습니다. 다른 해의 시간표와 게시판의 알림을 보세요.', '1989년에는 6시. 1995년에 25분 당겨지고, 2007년에 10분 늦춰졌습니다.', '5시 45분입니다.'] },
 ];
 /** 대합실 시계를 이 시각에 맞추면 그 해로 간다 */
 export const JUMP: { era: number; ans: number; needs: string[]; hints: string[]; clues: string[] }[] = [
-  { era: 1, ans: 7 * 12 + 1, needs: ['shutter'], clues: ['tag1'], hints: ['노란 우산의 꼬리표를 보고 대합실의 큰 시계를 맞추세요.', '여섯 시에는 두 바늘이 위아래로 일직선입니다. 다시 서로 반대쪽을 가리키는 때는 일곱 시를 조금 넘긴 시각입니다.', '7시 5분입니다.'] },
+  { era: 1, ans: 7 * 12 + 1, needs: ['shutter', 'case'], clues: ['tag1'], hints: ['노란 우산의 꼬리표를 보고 대합실의 큰 시계를 맞추세요.', '여섯 시에는 두 바늘이 위아래로 일직선입니다. 다시 서로 반대쪽을 가리키는 때는 일곱 시를 조금 넘긴 시각입니다.', '7시 5분입니다.'] },
   { era: 2, ans: 5 * 12 + 11, needs: ['return1'], clues: ['tag2', 'notice', 'tt1'], hints: ['테이프의 꼬리표를 보세요. 2001년의 첫차 시각을 알아야 합니다.', '1989년 시간표의 첫차는 6시입니다. 게시판에 1995년에 25분 당겨졌다고 적혀 있습니다. 거기에 20분을 더하세요.', '5시 35분에 20분을 더해 5시 55분입니다.'] },
   { era: 3, ans: 3 * 12 + 8, needs: ['return2'], clues: ['photo', 'tag3'], hints: ['카메라의 꼬리표와 새로 받은 사진을 보세요. 사진은 거울을 찍은 것입니다.', '거울 속에서는 왼쪽과 오른쪽이 바뀝니다. 사진 속 시계는 8시 20분처럼 보입니다.', '3시 40분입니다.'] },
 ];
@@ -162,17 +165,17 @@ export const at = (s: Play, spot: string) => { const l = THINGS.filter(t => t.sp
 export const lackOf = (s: Play, t: Thing) => { const i = (t.needs ?? []).findIndex(n => !s.done.includes(n)); return i < 0 ? null : t.lack![i]; };
 /** 가진 물건 [이름, 쓰는 일] */
 export const bag = (s: Play) => THINGS.filter(t => s.done.includes(t.id)).flatMap(t => t.gives ?? []).filter(([, use]) => !s.done.includes(use));
-const START: Record<string, (d: Device) => number[]> = { wheels: d => (d as { ans: number[] }).ans.map(() => 0), keys: () => [], clock: () => [4], order: d => (d as { ans: number[] }).ans.map((_, i) => i) };
+const START: Record<string, (d: Device) => number[]> = { wheels: d => (d as { ans: number[] }).ans.map(() => 0), keys: () => [], clock: () => [4], crank: () => [0], order: d => (d as { ans: number[] }).ans.map((_, i) => i) };
 export const state = (s: Play, t: Thing) => s.p[t.id] ?? START[t.device!.k](t.device!);
-export const solved = (d: Device, p: number[]) => (d.k === 'clock' ? p[0] === d.ans : p.length === d.ans.length && p.every((v, i) => v === d.ans[i]));
+export const solved = (d: Device, p: number[]) => (d.k === 'clock' || d.k === 'crank' ? p[0] === d.ans : p.length === d.ans.length && p.every((v, i) => v === d.ans[i]));
 /** 얻은 서류를 얻은 차례대로 */
 export const papers = (s: Play) => [...new Set(s.done.flatMap(id => thing(id).papers ?? []))];
 /** 서류를 찾은 때별로 묶는다. 그 서류로 푸는 것을 다 풀었으면 used 로 뺀다. 푸는 데 안 쓰는 서류는 미리 티 나지 않게 그 막이 끝난 뒤에 뺀다 */
 export function shelf(s: Play) {
-  const SHELF: [string, string][] = [['보관소', 'shutter'], ['대합실, 현재', 'pclock'], ['대합실, 1989년', 'return1'], ['대합실, 2001년', 'return2'], ['대합실, 2011년', 'return3']];
+  const SHELF: [string, string][] = [['보관소에서 찾은 것', 'case'], ['현재 대합실에서 찾은 것', 'pclock'], ['1989년에서 찾은 것', 'return1'], ['2001년에서 찾은 것', 'return2'], ['2011년에서 찾은 것', 'return3'], ['승강장에서 찾은 것', 'pclock']];
   const now = SHELF.map(([title]) => ({ title, ids: [] as string[] })), used: string[] = [];
   for (const id of papers(s)) {
-    const from = THINGS.find(t => t.papers?.includes(id))!, g = from.zone === 0 ? 0 : from.id === 'listen' ? 3 : 1 + from.eras![0], use = THINGS.filter(t => t.clues?.includes(id)), jump = JUMP.filter(j => j.clues.includes(id));
+    const from = THINGS.find(t => t.papers?.includes(id))!, g = from.zone === 0 ? 0 : from.zone === 2 ? 5 : from.id === 'listen' ? 3 : 1 + from.eras![0], use = THINGS.filter(t => t.clues?.includes(id)), jump = JUMP.filter(j => j.clues.includes(id));
     if (use.length + jump.length ? use.every(t => s.done.includes(t.id)) && jump.every(j => s.seen.includes(j.era)) : s.done.includes(SHELF[g][1])) used.push(id); else now[g].ids.push(id);
   }
   return { now: now.filter(g => g.ids.length), used };
@@ -199,12 +202,13 @@ export const store = {
   best: () => { try { return Number(localStorage.getItem(KEY + '-best')) || 0; } catch { return 0; } },
   finish: (sec: number) => { try { localStorage.setItem(KEY + '-best', String(Math.min(store.best() || Infinity, Math.round(sec)))); } catch { /* 저장만 안 됨 */ } },
 };
-/** 인터폰 너머 윤 역장의 말. 진행에 따라 달라진다 */
+/** 무전기 너머 윤 역장의 말. 진행에 따라 달라진다 */
 export const CALLS: [string, string[]][] = [
   ['', ['「윤 역장입니다. 급히 와 줘서 고마워요. 오늘이 이 역의 마지막 밤입니다.」', '「책상 위의 지시서대로만 하면 돼요. 그건 내가 쓴 게 아니라, 예전 역장님이 남긴 겁니다.」']],
+  ['drawer', ['「왜 하필 당신이냐고요? 이 동네를 떠난 지 스무 해가 넘었다면서요. 아침이 되면 말해 줄게요.」']],
   ['case', ['「그 세 가지요? 예전 역장님이 끝까지 못 버리게 하셨어요. 주인이 꼭 온다고.」']],
   ['shutter', ['「대합실 시계는 고장 난 지 오래예요. 그런데 이상하게, 바늘을 맞추면 꼭 그때로 돌아간 것 같다고들 해요.」']],
   ['return1', ['「비 오는 날이면 그분은 늘 노란 우산을 들고 나가셨대요. 누구를 마중하러 가는지는 나중에야 알았죠.」']],
   ['return2', ['「그분은 방송을 참 잘하셨는데, 정작 하고 싶은 말은 한 번도 못 하셨어요.」']],
-  ['return3', ['「이제 승강장으로 가 보세요. 그리고 명찰, 아직 안 다셨죠? 주인 이름을 알게 되면 뒤집어 보세요.」']],
+  ['return3', ['「이제 승강장으로 가 보세요. 그리고 명찰, 아직 안 다셨죠? 주인 이름을 알게 되면 뒷면 스티커를 떼어 보세요.」']],
 ];

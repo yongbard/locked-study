@@ -63,5 +63,7 @@ export const sfx = {
   door: () => { if (ctx) wave(doorWave(ctx.sampleRate), .55); },
   /** 셔터: 쇠살이 하나씩 말려 올라가는 소리 */
   shutter: () => { burst(300, .2, .9); for (let i = 0; i < 46; i++) { const t = .15 + i * .06; burst(1500 + Math.random() * 1300, .045, .22 + Math.random() * .12, t, 3); if (i % 2) burst(240, .07, .3, t); } burst(110, 3, .35, .1, .7); burst(200, .3, 1.1, 2.95); tone(82, .35, .3, 2.95); },
+  crank: () => { burst(1500 + Math.random() * 900, .05, .3, 0, 3); burst(240, .07, .4, .02); tone(420, .05, .04); },
+  rattle: () => { for (let i = 0; i < 5; i++) { burst(1500, .05, .4, i * .08, 3); burst(200, .1, .7, i * .08); } },
   steps: () => { for (let i = 0; i < 3; i++) { burst(190, .1, .7, i * .33); burst(1300, .035, .14, i * .33 + .02); } },
 };

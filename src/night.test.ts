@@ -18,7 +18,8 @@ test('처음부터 끝까지 풀리고, 자물쇠마다 필요한 서류를 먼�
 });
 test('눌렀을 때 할 일이 어느 해에나 있다', () => { const s = newPlay(); s.zone = 1; for (const era of [0, 1, 2, 3]) { s.era = era; for (const spot of ['bench', 'board', 'notice', 'phone', 'kiosk', 'till', 'plant', 'boxes', 'desk', 'gate']) if (!(era === 1 && spot === 'boxes')) expect(at(s, spot), `${era} ${spot}`).toBeTruthy(); expect(THINGS.filter(t => here(s, t)).every(t => t.papers || t.say || t.cut)).toBe(true); } });
 
-test('서랍: 막차 뒤 자정을 넘긴 물건이 그날의 마지막이다', () => { const late = LOST.filter(l => l[3]).map(l => ({ no: l[2], t: (Number(l[3].slice(0, 2)) * 60 + Number(l[3].slice(3)) + 1440 - 300) % 1440 })).sort((a, b) => b.t - a.t); expect(late[0].no).toBe(ans('drawer')); });
+test('서랍: 접수 대장의 맨 아랫줄이 답이고, 시각과 꼬리표 번호의 순서가 같다', () => { const l = LOST.filter(l => l[3]).sort((a, b) => a[3].localeCompare(b[3])).map(l => l[2]); expect(l.at(-1)).toBe(ans('drawer')); expect(l).toEqual([...l].sort()); });
+test('처음에는 지시서, 접수 대장, 서랍만 할 수 있고, 손잡이를 얻으면 셔터부터 열 수 있다', () => { const s = newPlay(); expect(open(s).map(t => t.id)).toEqual(['order', 'ledger', 'drawer']); s.done = ['drawer', 'cabinet']; expect(open(s).map(t => t.id)).toContain('shutter'); s.done.push('shutter'); s.seen.push(1); expect(open(s).map(t => t.id)).not.toContain('return1'); expect(nextJump({ ...s, seen: [0] })).toBeUndefined(); });
 test('열쇠함: 노선도를 따라간 세 역', () => {
   const express = LINE_A.filter(x => x[1]).map(x => x[0]), a = express[express.indexOf('새벽') + 2], b = LINE_B.map(x => x[0]), i = b.indexOf(a); expect([a, b[i - 2], b[b.length - 2]].join('')).toBe(ans('cabinet')); expect(STOPS).toContain(a);
 });
