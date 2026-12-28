@@ -193,6 +193,8 @@ function down(e: PointerEvent, d: typeof door = null) {
   if (scenePlaying) { skip?.(); return; } if (!playing || over || acting) return; view.setPointerCapture(e.pointerId); if (e.isPrimary) pointers.clear(); /* 떼는 신호를 놓친 손가락이 남아 있으면 그 뒤로 아무것도 안 눌린다 */ pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('tip').hidden = true; spin = 0;
   if (pointers.size > 1) { drag = null; moved = 99; pinch = pointers.size === 2 ? spread() : 0; return; } door = d; from = { x: e.clientX, y: e.clientY }; moved = !d && performance.now() < quiet ? 99 : 0; aim(e); if (!focus) return; const a = onDevice(); if (a) { drag = { x: a.x, y: a.y }; w.views.get(focus)!.grab?.(a.x, a.y); }
 }
+// 폰이 메모리가 모자라 그래픽을 끊으면 검은 화면으로 두지 않고 다시 연다. 저장한 곳에서 이어진다
+view.addEventListener('webglcontextlost', () => { const again = () => { if (!document.hidden && performance.now() > 10000) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
 view.addEventListener('pointerdown', e => down(e));
 view.addEventListener('pointermove', e => {
   const q = pointers.get(e.pointerId); if (!q) { hover(e); return; } const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y));
