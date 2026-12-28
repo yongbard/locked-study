@@ -18,14 +18,15 @@ function drags(e: HTMLElement, on: { down?(x: number, y: number): void; move(dx:
 /** 가진 표를 숫자판 위에 끌어다 겹친다. have 는 가진 서류 */
 export function overlap(have: string[]) {
   const mine = ['ticketA', 'ticketB', 'ticketC'].map((id, k) => ({ id, k })).filter(t => have.includes(t.id)), board = have.includes('fare');
-  openHand('표 겹쳐 보기', board ? '표를 끌어서 숫자판에 맞추세요. 표를 누르면 거꾸로 돌아갑니다.' : '표를 끌어서 겹치세요. 표를 누르면 거꾸로 돌아갑니다. 창구 옆의 숫자판도 필요합니다.');
+  openHand('표 겹쳐 보기', board ? `표를 끌어서 숫자판 위에 놓으세요. 표를 누르면 거꾸로 돌아갑니다.${mine.length < 3 ? ` 표는 세 장이 필요합니다. 지금은 ${mine.length}장입니다.` : ''}` : '표를 끌어서 겹치세요. 표를 누르면 거꾸로 돌아갑니다. 창구 옆의 숫자판도 필요합니다.');
   const tall = stage.clientWidth < stage.clientHeight, [W, H] = tall ? [1000, 1960] : [2760, 1240], u = Math.min(stage.clientWidth / W, stage.clientHeight / H), X = (stage.clientWidth - W * u) / 2, Y = (stage.clientHeight - H * u) / 2, base = tall ? [50, 170] : [930, 190], home = [base[0], base[1] - 140];
   const sheet = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => { const c = el('canvas'), r = Math.min(2, devicePixelRatio); c.width = w * u * r; c.height = h * u * r; c.style.width = `${w * u}px`; c.style.height = `${h * u}px`; const g = c.getContext('2d')!; g.scale(u * r, u * r); draw(g); stage.append(c); return c; };
   if (board) sheet(PAPERS.fare.w, PAPERS.fare.h, PAPERS.fare.draw).style.transform = `translate(${X + base[0] * u}px, ${Y + base[1] * u}px)`;
   let top = 1; const cards = mine.map(({ k }) => {
     const c = sheet(900, 1160, g => ticket(g, k, false, true)), o = { x: tall ? 20 + k * 30 : [0, 1850, 1790][k], y: tall ? 800 - k * 20 : 40 + k * 15, r: k === 2 ? 180 : 0 }; c.className = 'card'; c.dataset.k = String(k);
     const put = () => { c.style.transform = `translate(${X + o.x * u}px, ${Y + o.y * u}px) rotate(${o.r % 360}deg)`; }; put();
-    drags(c, { down: () => { c.style.zIndex = String(++top); }, move: (dx, dy) => { o.x = Math.min(W - 300, Math.max(-600, o.x + dx / u)); o.y = Math.min(H - 300, Math.max(-700, o.y + dy / u)); put(); }, up: tap => { if (tap) { o.r += 180; sfx.slide(); } else if (Math.hypot(o.x - home[0], o.y - home[1]) < 90) { [o.x, o.y] = home; sfx.clunk(); } else sfx.tick(); put(); if (board && cards.length === 3 && cards.every(q => q.x === home[0] && q.y === home[1] && q.r % 360 === 0)) note.textContent = '세 장이 모두 뚫린 칸만 남았다. 왼쪽 위부터 읽어 보자.'; } }); return o;
+    drags(c, { down: () => { c.style.zIndex = String(++top); }, move: (dx, dy) => { o.x = Math.min(W - 300, Math.max(-600, o.x + dx / u)); o.y = Math.min(H - 300, Math.max(-700, o.y + dy / u)); put(); }, up: tap => { if (tap) { o.r += 180; sfx.slide(); } else if (board && Math.hypot(o.x - home[0], o.y - home[1]) < 400) { // 표가 숫자판보다 길어서, 윗변끼리 맞추면 한 줄 어긋난 번호가 보인다. 숫자판 위에 놓으면 늘 제자리에 붙인다
+      [o.x, o.y] = home; sfx.clunk(); } else sfx.tick(); put(); if (board && cards.length === 3 && cards.every(q => q.x === home[0] && q.y === home[1] && q.r % 360 === 0)) note.textContent = '세 장이 모두 뚫린 칸만 남았다. 왼쪽 위부터 읽어 보자.'; } }); return o;
   });
 }
 
