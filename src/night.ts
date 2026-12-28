@@ -81,7 +81,7 @@ export const THINGS: Thing[] = [
   { id: 'phone0', spot: 'phone', zone: 1, eras: [N], name: '공중전화', quiet: true, say: '선이 끊긴 지 오래다.' },
   { id: 'kiosk0', spot: 'kiosk', zone: 1, eras: [N, E01, E11], name: '문 닫은 매점', quiet: true, say: '매점은 셔터가 내려져 있다.' },
   { id: 'window0', spot: 'till', zone: 1, eras: [N], name: '매표소', quiet: true, say: '창구 안은 비어 있다.' },
-  { id: 'plant0', spot: 'plant', zone: 1, eras: [N], name: '창밖 화단', quiet: true, say: '창밖에 화단이 있지만, 어두워서 잘 보이지 않는다.' },
+  { id: 'plant0', spot: 'plant', zone: 1, eras: [N], name: '창밖 화단', quiet: true, say: '창밖에 화단이 있다.' },
   { id: 'lockers0', spot: 'boxes', zone: 1, eras: [N, E11], name: '물품 보관함', quiet: true, say: '고장 난 보관함이다. 모두 비어 있다.' },
   { id: 'desk0', spot: 'desk', zone: 1, eras: [N], name: '빈 탁자', quiet: true, say: '방송 장비가 놓여 있던 자국만 네모나게 남아 있다.' },
 
