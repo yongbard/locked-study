@@ -67,8 +67,6 @@
 /* 다른 곳으로 가는 버튼. 살펴보는 물건과 헷갈리지 않게 이것만 노란색으로 떠 있다 */
 #doors button { position: fixed; left: 0; top: 0; min-height: 48px; padding: 0 18px; border: 2px solid #fff1c9; border-radius: 24px; background: #efb92b; color: #1c1007; font-size: 16px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 18px rgba(0, 0, 0, .6); touch-action: none; }
 #doors button::after { content: ' →'; }
-#doors [data-to=clock] { background: rgba(20, 26, 32, .86); color: #ffd98a; border-color: #efb92b; }
-#doors [data-to=clock]::after { content: ''; }
 #doors .look { animation: look .5s 3; }
 @keyframes look { 50% { box-shadow: 0 0 0 10px rgba(239, 185, 43, .5); } }
 #tip { position: fixed; left: 0; top: 0; padding: 4px 10px; background: rgba(12, 10, 8, .82); border-radius: 4px; font-size: 14px; color: #f5e6c4; pointer-events: none; }

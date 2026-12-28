@@ -117,7 +117,6 @@ const DOORS: { id: string; zone: number; p: THREE.Vector3; t: string; on: () => 
   { id: 'hall', zone: 0, p: new THREE.Vector3(0, 1.3, 2.7), t: '대합실로 나가기', on: () => s.done.includes('shutter'), f: () => void go(1, 0) },
   { id: 'office', zone: 1, p: new THREE.Vector3(-5.9, 1.3, 2.1), t: '유실물 보관소로 가기', on: () => !s.era, f: () => void go(0, 0) },
   { id: 'platform', zone: 1, p: new THREE.Vector3(4.7, 1.3, -4.5), t: '승강장으로 나가기', on: () => !s.era && s.done.includes('name'), f: () => void go(2, 0) },
-  { id: 'clock', zone: 1, p: new THREE.Vector3(-.9, 2.72, -4.4), t: '시계 맞추기', on: () => true, f: () => touch('clock') },
 ];
 const doorB = new Map(DOORS.map(d => { const b = document.createElement('button'); b.textContent = d.t; b.dataset.to = d.id; b.hidden = true; b.addEventListener('pointerdown', e => { e.preventDefault(); down(e, d); }); b.onclick = e => { if (!e.detail) d.f(); /* 자판으로 눌렀을 때 */ }; $('doors').append(b); return [d.id, b]; }));
 function doors() { const free = playing && $('desk').hidden && !focus && !scenePlaying && !acting && !over; for (const d of DOORS) { const b = doorB.get(d.id)!, q = v1.copy(d.p).project(camera), show = free && d.zone === s.zone && d.on() && q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.3; b.hidden = !show; if (!show) continue; const m = b.offsetWidth / 2 + 10; b.style.transform = `translate(-50%, -50%) translate(${THREE.MathUtils.clamp((q.x + 1) / 2 * innerWidth, m, innerWidth - m)}px, ${THREE.MathUtils.clamp((1 - q.y) / 2 * innerHeight, 150, innerHeight - 110)}px)`; } }
@@ -186,17 +185,19 @@ const aim = (e: PointerEvent) => { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e
 const onDevice = () => { const o = w.poses.get(focus!)!, g = w.views.get(focus!)!.g; flat.setFromNormalAndCoplanarPoint(o.n, v1.copy(o.at).addScaledVector(o.n, .04)); return ray.ray.intersectPlane(flat, pt) ? g.worldToLocal(pt) : null; };
 /** 화면의 그 점에 있는, 눌러 볼 수 있는 것 */
 const pick = () => { const l = ray.intersectObjects(w.targets[s.zone].filter(o => seen(o.parent)), false), size = (x: THREE.Intersection) => (x.object as THREE.Mesh).geometry.boundingSphere!.radius; return l.filter(x => x.distance < l[0].distance + .8).sort((a, b) => size(a) - size(b))[0]?.object; /* 겹쳐 있으면 작은 것 */ };
-let door: (typeof DOORS)[number] | null = null, began = 0, lastMove = 0, pinch = 0;
+let door: (typeof DOORS)[number] | null = null, lastMove = 0, pinch = 0, from = { x: 0, y: 0 };
+/** 누른 자리에서 이만큼(px) 안에서 뗀 것은 누른 것, 넘으면 끈 것 */
+const slop = (e: PointerEvent) => (e.pointerType === 'mouse' ? 10 : 16);
 const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }, zoomBy = (k: number) => { zoom = THREE.MathUtils.clamp(zoom * k, 1, 2.6); };
 function down(e: PointerEvent, d: typeof door = null) {
-  if (scenePlaying) { skip?.(); return; } if (!playing || over || acting) return; view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('tip').hidden = true; spin = 0;
-  if (pointers.size > 1) { drag = null; moved = 99; pinch = pointers.size === 2 ? spread() : 0; return; } door = d; began = performance.now(); moved = began < quiet ? 99 : 0; aim(e); if (!focus) return; const a = onDevice(); if (a) { drag = { x: a.x, y: a.y }; w.views.get(focus)!.grab?.(a.x, a.y); }
+  if (scenePlaying) { skip?.(); return; } if (!playing || over || acting) return; view.setPointerCapture(e.pointerId); if (e.isPrimary) pointers.clear(); /* 떼는 신호를 놓친 손가락이 남아 있으면 그 뒤로 아무것도 안 눌린다 */ pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('tip').hidden = true; spin = 0;
+  if (pointers.size > 1) { drag = null; moved = 99; pinch = pointers.size === 2 ? spread() : 0; return; } door = d; from = { x: e.clientX, y: e.clientY }; moved = !d && performance.now() < quiet ? 99 : 0; aim(e); if (!focus) return; const a = onDevice(); if (a) { drag = { x: a.x, y: a.y }; w.views.get(focus)!.grab?.(a.x, a.y); }
 }
 view.addEventListener('pointerdown', e => down(e));
 view.addEventListener('pointermove', e => {
-  const q = pointers.get(e.pointerId); if (!q) { hover(e); return; } const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  const q = pointers.get(e.pointerId); if (!q) { hover(e); return; } const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y));
   if (pointers.size > 1) { if (!focus && pointers.size === 2) { const n = spread(); if (pinch) zoomBy(n / pinch); pinch = n; } return; }
-  if (!focus) { if (moved > 6) { const u = 1 / Math.min(innerWidth, innerHeight * .9) / zoom, now = performance.now(), dt = Math.max(8, now - lastMove) / 1000; lastMove = now; head.yaw += dx * 1.45 * u; spin = spin * .4 + THREE.MathUtils.clamp(dx * 1.45 * u / dt, -2.5, 2.5) * .6; head.pitch = THREE.MathUtils.clamp(head.pitch + dy * 1.1 * u, -.8, .6); } return; }
+  if (!focus) { if (moved > slop(e)) { const u = 1 / Math.min(innerWidth, innerHeight * .9) / zoom, now = performance.now(), dt = Math.max(8, now - lastMove) / 1000; lastMove = now; head.yaw += dx * 1.45 * u; spin = spin * .4 + THREE.MathUtils.clamp(dx * 1.45 * u / dt, -2.5, 2.5) * .6; head.pitch = THREE.MathUtils.clamp(head.pitch + dy * 1.1 * u, -.8, .6); } return; }
   if (!drag || moved < 6) return; const crank = focus !== 'jump' && thing(focus).device!.k === 'crank'; if (!crank && !clockMode()) return; aim(e); const a = onDevice(), v = w.views.get(focus)!, now = crank ? state(s, thing(focus)) : clockState(), n = a && !(crank && s.done.includes(focus)) && v.drag!(now, a.x, a.y); drag.hand = true; if (!n) return; if (crank) { sfx.crank(); put(focus, n); } else { sfx.tick(); setClock(n[0]); }
 });
 /** 마우스를 올리면 이름이 나온다 */
@@ -209,7 +210,7 @@ view.addEventListener('pointerleave', () => { $('tip').hidden = true; });
 const clockState = () => (focus === 'jump' ? jumpAt : state(s, thing('pclock')));
 const up = (e: PointerEvent) => {
   if (!pointers.delete(e.pointerId) || pointers.size) return; const d = drag, out = door; drag = door = null; if (performance.now() - lastMove > 90) spin = 0; if (e.type !== 'pointerup') return; aim(e);
-  if (!focus) { if (moved < 9 && performance.now() - began < 600 && !scenePlaying && !acting) { if (out) { out.f(); return; } const o = pick(); if (o) touch(o.userData.kind as string, o.userData.prop as THREE.Object3D | undefined); } return; }
+  if (!focus) { if (moved <= slop(e) && !scenePlaying && !acting) { if (out) { out.f(); return; } const o = pick(); if (o) touch(o.userData.kind as string, o.userData.prop as THREE.Object3D | undefined); } return; }
   if (!d) return; if (clockMode()) { const n = d.hand ? clockState() : w.views.get(focus)!.tap(clockState(), d.x, d.y); if (n) { sfx.tick(); setClock(n[0]); } return; }
   const t = thing(focus), p = state(s, t), v = w.views.get(focus)!, crank = t.device!.k === 'crank'; if (moved >= 99 || (crank && d.hand) || s.done.includes(t.id) || (t.device!.k === 'keys' && p.length >= t.device!.ans.length)) return; const a = onDevice(), dy = (a?.y ?? d.y) - d.y, n = moved > 14 && v.swipe ? (Math.abs(dy) > .012 ? v.swipe(p, d.x, dy) : null) : v.tap(p, d.x, d.y); if (!n) return;
   if (t.id === 'chime') sfx.bell([523, 587, 659, 784, 880][n.at(-1)!]); else if (t.device!.k === 'keys') sfx.key(); else if (crank) sfx.crank(); else sfx.tick(); navigator.vibrate?.(6); stir = Math.max(stir, .5); if (n !== p) put(t.id, n);
